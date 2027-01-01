@@ -9,9 +9,9 @@ declare(strict_types=1);
 namespace OCA\Libresign\Migration;
 
 use Closure;
-use Doctrine\DBAL\Types\Types;
 use OCA\Libresign\Service\File\Pdf\PdfMetadataExtractor;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\Schema\ColumnType;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
@@ -46,7 +46,7 @@ class Version2040Date20211027183759 extends SimpleMigrationStep {
 		$table = $schema->getTable('libresign_file');
 
 		if (!$table->hasColumn('metadata')) {
-			$table->addColumn('metadata', Types::TEXT, [
+			$table->addColumn('metadata', ColumnType::Text, [
 				'notnull' => false
 			]);
 		}

@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace OCA\Libresign\Migration;
 
 use Closure;
-use Doctrine\DBAL\Types\Types;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -28,29 +28,29 @@ class Version2040Date20211010200549 extends SimpleMigrationStep {
 
 		if (!$schema->hasTable('libresign_user_element')) {
 			$table = $schema->createTable('libresign_user_element');
-			$table->addColumn('id', Types::BIGINT, [
+			$table->addColumn('id', ColumnType::Bigint, [
 				'autoincrement' => true,
 				'notnull' => true,
 			]);
-			$table->addColumn('type', Types::STRING, [
+			$table->addColumn('type', ColumnType::String, [
 				'notnull' => true,
 				'length' => 64,
 				'unsigned' => true,
 			]);
-			$table->addColumn('file_id', Types::BIGINT, [
+			$table->addColumn('file_id', ColumnType::Bigint, [
 				'notnull' => true,
 				'unsigned' => true,
 			]);
-			$table->addColumn('user_id', Types::STRING, [
+			$table->addColumn('user_id', ColumnType::String, [
 				'notnull' => true,
 				'length' => 255,
 			]);
-			$table->addColumn('starred', Types::SMALLINT, [
+			$table->addColumn('starred', ColumnType::Smallint, [
 				'notnull' => true,
 				'length' => 255,
 				'default' => 0
 			]);
-			$table->addColumn('created_at', Types::DATETIME_MUTABLE, [
+			$table->addColumn('created_at', ColumnType::Datetime, [
 				'notnull' => true,
 				'length' => 20,
 				'unsigned' => true,

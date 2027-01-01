@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace OCA\Libresign\Migration;
 
 use Closure;
-use Doctrine\DBAL\Types\Types;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\Schema\ColumnType;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -43,7 +43,7 @@ class Version1000Date20210502200600 extends SimpleMigrationStep {
 
 		$table->dropColumn('file_id');
 
-		$table->addColumn('file_id2', Types::BIGINT, [
+		$table->addColumn('file_id2', ColumnType::Bigint, [
 			'notnull' => false,
 			'length' => 11,
 			'unsigned' => true,

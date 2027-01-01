@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace OCA\Libresign\Migration;
 
 use Closure;
-use Doctrine\DBAL\Types\Types;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -28,52 +28,52 @@ class Version2040Date20211010194532 extends SimpleMigrationStep {
 
 		if (!$schema->hasTable('libresign_file_element')) {
 			$table = $schema->createTable('libresign_file_element');
-			$table->addColumn('id', Types::BIGINT, [
+			$table->addColumn('id', ColumnType::Bigint, [
 				'autoincrement' => true,
 				'notnull' => true,
 			]);
-			$table->addColumn('file_id', Types::BIGINT, [
+			$table->addColumn('file_id', ColumnType::Bigint, [
 				'notnull' => true,
 				'unsigned' => true,
 			]);
-			$table->addColumn('file_user_id', Types::BIGINT, [
+			$table->addColumn('file_user_id', ColumnType::Bigint, [
 				'notnull' => true,
 				'unsigned' => true,
 			]);
-			$table->addColumn('type', Types::STRING, [
+			$table->addColumn('type', ColumnType::String, [
 				'notnull' => true,
 				'length' => 64,
 				'unsigned' => true,
 			]);
-			$table->addColumn('metadata', Types::TEXT, [
+			$table->addColumn('metadata', ColumnType::Text, [
 				'notnull' => false,
 			]);
-			$table->addColumn('page', Types::SMALLINT, [
+			$table->addColumn('page', ColumnType::Smallint, [
 				'notnull' => true,
 				'default' => 1,
 				'unsigned' => true,
 			]);
-			$table->addColumn('urx', Types::SMALLINT, [
+			$table->addColumn('urx', ColumnType::Smallint, [
 				'notnull' => true,
 				'default' => 0,
 				'unsigned' => true,
 			]);
-			$table->addColumn('ury', Types::SMALLINT, [
+			$table->addColumn('ury', ColumnType::Smallint, [
 				'notnull' => true,
 				'default' => 0,
 				'unsigned' => true,
 			]);
-			$table->addColumn('llx', Types::SMALLINT, [
+			$table->addColumn('llx', ColumnType::Smallint, [
 				'notnull' => false,
 				'default' => 0,
 				'unsigned' => true,
 			]);
-			$table->addColumn('lly', Types::SMALLINT, [
+			$table->addColumn('lly', ColumnType::Smallint, [
 				'notnull' => false,
 				'default' => 0,
 				'unsigned' => true,
 			]);
-			$table->addColumn('created_at', Types::DATETIME_MUTABLE, [
+			$table->addColumn('created_at', ColumnType::Datetime, [
 				'notnull' => true,
 				'length' => 20,
 				'unsigned' => true,

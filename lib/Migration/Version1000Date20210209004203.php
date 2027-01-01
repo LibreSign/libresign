@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace OCA\Libresign\Migration;
 
 use Closure;
-use Doctrine\DBAL\Types\Types;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -23,36 +23,36 @@ class Version1000Date20210209004203 extends SimpleMigrationStep {
 		$schema = $schemaClosure();
 		$table = $schema->createTable('libresign_file');
 
-		$table->addColumn('id', Types::BIGINT, [
+		$table->addColumn('id', ColumnType::Bigint, [
 			'autoincrement' => true,
 			'notnull' => true,
 		]);
-		$table->addColumn('node_id', Types::BIGINT, [
+		$table->addColumn('node_id', ColumnType::Bigint, [
 			'notnull' => true,
 		]);
-		$table->addColumn('user_id', Types::STRING, [
+		$table->addColumn('user_id', ColumnType::String, [
 			'notnull' => true,
 			'length' => 64,
 		]);
-		$table->addColumn('uuid', Types::STRING, [
+		$table->addColumn('uuid', ColumnType::String, [
 			'notnull' => true,
 			'length' => 36,
 			'default' => '',
 		]);
-		$table->addColumn('created_at', Types::BIGINT, [
+		$table->addColumn('created_at', ColumnType::Bigint, [
 			'notnull' => true,
 			'length' => 20,
 			'unsigned' => true,
 		]);
-		$table->addColumn('name', Types::STRING, [
+		$table->addColumn('name', ColumnType::String, [
 			'notnull' => true,
 			'length' => 256
 		]);
-		$table->addColumn('callback', 'string', [
+		$table->addColumn('callback', ColumnType::String, [
 			'notnull' => false,
 			'length' => 255,
 		]);
-		$table->addColumn('enabled', 'smallint', [
+		$table->addColumn('enabled', ColumnType::Smallint, [
 			'notnull' => true,
 			'length' => 1,
 		]);
