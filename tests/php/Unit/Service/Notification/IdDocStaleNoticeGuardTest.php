@@ -79,7 +79,7 @@ final class IdDocStaleNoticeGuardTest extends TestCase {
 	}
 
 	#[DataProvider('targetWorkflowCases')]
-	public function testCA08CancelsApprovedNoticeOnlyWhenTargetSigningWorkflowIsCanceled(
+	public function testCancelsApprovedNoticeOnlyWhenTargetSigningWorkflowIsCanceled(
 		?FileStatus $targetStatus,
 		bool $expectedStale,
 	): void {
@@ -122,10 +122,10 @@ final class IdDocStaleNoticeGuardTest extends TestCase {
 
 	public static function targetWorkflowCases(): array {
 		return [
-			'CA08: target workflow canceled' => [FileStatus::CANCELED, true],
-			'CA08: target workflow removed' => [null, true],
-			'CA08: target workflow ready to sign' => [FileStatus::ABLE_TO_SIGN, false],
-			'CA08: target workflow partially signed' => [FileStatus::PARTIAL_SIGNED, false],
+			'target workflow canceled' => [FileStatus::CANCELED, true],
+			'target workflow removed' => [null, true],
+			'target workflow ready to sign' => [FileStatus::ABLE_TO_SIGN, false],
+			'target workflow partially signed' => [FileStatus::PARTIAL_SIGNED, false],
 		];
 	}
 }

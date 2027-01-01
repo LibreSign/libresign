@@ -41,7 +41,7 @@ final class IdDocApprovalNotifierTest extends TestCase {
 		return $document;
 	}
 
-	public function testCA07TellsTheSignerWhenTheDocumentIsFullyApproved(): void {
+	public function testTellsTheSignerWhenTheDocumentIsFullyApproved(): void {
 		$file = $this->file(FileStatus::SIGNED);
 		$document = $this->document();
 		$request = new SignRequest();
@@ -109,7 +109,7 @@ final class IdDocApprovalNotifierTest extends TestCase {
 	}
 
 	#[DataProvider('canceledTargetWorkflowCases')]
-	public function testCA07DoesNotNotifyWhenTargetSigningWorkflowIsCanceled(bool $missingTargetFile): void {
+	public function testDoesNotNotifyWhenTargetSigningWorkflowIsCanceled(bool $missingTargetFile): void {
 		$idDocFile = $this->file(FileStatus::SIGNED);
 		$document = $this->document();
 		$documents = $this->createStub(IdDocsMapper::class);
@@ -145,13 +145,13 @@ final class IdDocApprovalNotifierTest extends TestCase {
 
 	public static function canceledTargetWorkflowCases(): array {
 		return [
-			'CA07: target file canceled' => [false],
+			'target file canceled' => [false],
 			'target file removed' => [true],
 		];
 	}
 
 	#[DataProvider('openTargetWorkflowStatuses')]
-	public function testCA08NotifiesWhenTargetSigningWorkflowRemainsOpen(FileStatus $targetStatus): void {
+	public function testNotifiesWhenTargetSigningWorkflowRemainsOpen(FileStatus $targetStatus): void {
 		$idDocFile = $this->file(FileStatus::SIGNED);
 		$document = $this->document();
 		$documents = $this->createStub(IdDocsMapper::class);
@@ -184,14 +184,14 @@ final class IdDocApprovalNotifierTest extends TestCase {
 
 	public static function openTargetWorkflowStatuses(): array {
 		return [
-			'CA08: ready to sign' => [FileStatus::ABLE_TO_SIGN],
-			'CA08: partially signed' => [FileStatus::PARTIAL_SIGNED],
+			'ready to sign' => [FileStatus::ABLE_TO_SIGN],
+			'partially signed' => [FileStatus::PARTIAL_SIGNED],
 		];
 	}
 
 	public static function silentCases(): array {
 		return [
-			'CA08: partial approval' => [FileStatus::PARTIAL_SIGNED, 'partial'],
+			'partial approval' => [FileStatus::PARTIAL_SIGNED, 'partial'],
 			'CA10: rejected document' => [FileStatus::SIGNED, 'rejected'],
 			'approver rejected while the workflow continued' => [FileStatus::SIGNED, 'approver rejected'],
 			'ordinary file' => [FileStatus::SIGNED, 'ordinary file'],

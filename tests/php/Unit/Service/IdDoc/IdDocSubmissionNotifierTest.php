@@ -32,7 +32,7 @@ final class IdDocSubmissionNotifierTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA01SkipsThrottleRecipientsAndDispatchWhenPolicyIsDisabled(?string $uploaderUserId): void {
+	public function testSkipsThrottleRecipientsAndDispatchWhenPolicyIsDisabled(?string $uploaderUserId): void {
 		$document = new IdDocs();
 		$document->setId(7);
 		$file = new File();
@@ -58,7 +58,7 @@ final class IdDocSubmissionNotifierTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA02QueuesOneNoticePerApproverExcludingTheUploaderWhenPolicyIsEnabledAndNotThrottled(
+	public function testQueuesOneNoticePerApproverExcludingTheUploaderWhenPolicyIsEnabledAndNotThrottled(
 		?string $uploaderUserId,
 	): void {
 		$document = new IdDocs();
@@ -105,7 +105,7 @@ final class IdDocSubmissionNotifierTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA03SkipsRecipientsAndDispatchWhenThrottleSuppressesRepeatedSubmission(?string $uploaderUserId): void {
+	public function testSkipsRecipientsAndDispatchWhenThrottleSuppressesRepeatedSubmission(?string $uploaderUserId): void {
 		$document = new IdDocs();
 		$document->setId(7);
 		$file = new File();

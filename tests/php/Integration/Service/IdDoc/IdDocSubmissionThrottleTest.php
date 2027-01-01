@@ -114,7 +114,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA03SuppressesUnreviewedReplacementsWithinOneHourAndExpiresAtOneHour(bool $accountSigner): void {
+	public function testSuppressesUnreviewedReplacementsWithinOneHourAndExpiresAtOneHour(bool $accountSigner): void {
 		$uploader = $accountSigner ? 'maria-throttle' : null;
 		[$firstRequest, $firstFile, $firstDoc] = $this->createUploadedIdDoc($uploader, 'owner-user');
 		$this->recordDelivery(
@@ -156,7 +156,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 	}
 
 	#[DataProvider('reviewNotificationCases')]
-	public function testCA04AllowsNotificationAfterReviewNotificationEvenWhenDocumentWasDeleted(
+	public function testAllowsNotificationAfterReviewNotificationEvenWhenDocumentWasDeleted(
 		bool $accountSigner,
 		string $reviewEventType,
 	): void {
@@ -195,7 +195,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA04AllowsNotificationAfterRejectionInIdDocsWithoutNotificationDelivery(bool $accountSigner): void {
+	public function testAllowsNotificationAfterRejectionInIdDocsWithoutNotificationDelivery(bool $accountSigner): void {
 		$uploader = $accountSigner ? 'maria-reject-db' : null;
 		[$firstRequest, $firstFile, $firstDoc] = $this->createUploadedIdDoc($uploader, 'owner-user');
 		$this->recordDelivery(
@@ -225,7 +225,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA04AllowsNotificationAfterApprovalInIdDocsWithoutNotificationDelivery(bool $accountSigner): void {
+	public function testAllowsNotificationAfterApprovalInIdDocsWithoutNotificationDelivery(bool $accountSigner): void {
 		$uploader = $accountSigner ? 'maria-approve-db' : null;
 		[$firstRequest, $firstFile] = $this->createUploadedIdDoc($uploader, 'owner-user');
 		$this->recordDelivery(
@@ -250,7 +250,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA04PriorRejectionBeforeLatestAcceptedSubmissionDoesNotUnlockUnreviewedReplacement(bool $accountSigner): void {
+	public function testPriorRejectionBeforeLatestAcceptedSubmissionDoesNotUnlockUnreviewedReplacement(bool $accountSigner): void {
 		$uploader = $accountSigner ? 'maria-old-rejection' : null;
 
 		// Doc 1 submitted at 10:00 and rejected at 10:05.
@@ -307,7 +307,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA04SameSecondPriorDocumentReviewDoesNotUnlockSubsequentUnreviewedReplacement(bool $accountSigner): void {
+	public function testSameSecondPriorDocumentReviewDoesNotUnlockSubsequentUnreviewedReplacement(bool $accountSigner): void {
 		$uploader = $accountSigner ? 'maria-same-second' : null;
 
 		// Doc 1 submitted, rejected (with delivery + DB record) at 10:00:00, and Doc 0 approved at 10:00:00.
@@ -424,7 +424,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 			->shouldSuppress($earlierSiblingRequest, $uploader));
 	}
 
-	public function testCA04DoesNotTreatRejectedDocumentWithSignedTimestampAsApproved(): void {
+	public function testDoesNotTreatRejectedDocumentWithSignedTimestampAsApproved(): void {
 		$uploader = 'maria-rejected-not-approved';
 		[$docOneRequest, $docOneFile, $docOne] = $this->createUploadedIdDoc($uploader, 'owner-user');
 		$this->assertTrue($this->documents->rejectIfPending(
@@ -453,7 +453,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 			->shouldSuppress($docThreeRequest, $uploader));
 	}
 
-	public function testCA05IsolatesSuppressionAcrossSignRequestsAccountsAndSharedFileOwner(): void {
+	public function testIsolatesSuppressionAcrossSignRequestsAccountsAndSharedFileOwner(): void {
 		// External guest uploads on Request A whose main PDF belongs to 'alice'.
 		[$guestRequestA, $guestFileA] = $this->createUploadedIdDoc(null, 'alice');
 		$this->recordDelivery(
@@ -492,7 +492,7 @@ final class IdDocSubmissionThrottleTest extends TestCase {
 	}
 
 	#[DataProvider('nonAcceptedStates')]
-	public function testCA06DoesNotSuppressWhenPriorSubmissionsWereNeverAccepted(NotificationDeliveryState $state): void {
+	public function testDoesNotSuppressWhenPriorSubmissionsWereNeverAccepted(NotificationDeliveryState $state): void {
 		[$accountRequest, $accountFile] = $this->createUploadedIdDoc('maria-pending', 'maria-pending');
 		$this->recordDelivery(
 			IdDocEvent::Submitted->value,

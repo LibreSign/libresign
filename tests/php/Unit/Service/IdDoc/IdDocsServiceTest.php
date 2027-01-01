@@ -96,7 +96,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	#[DataProvider('batchSigners')]
-	public function testCA01CA02CA06QueuesOneNoticePerDocumentAndFlushesAfterwards(bool $authenticated): void {
+	public function testQueuesOneNoticePerDocumentAndFlushesAfterwards(bool $authenticated): void {
 		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => [], 'ADDRESS' => []]);
 		$nextFileId = 31;
 		$this->requestSignatureService->method('saveFile')->willReturnCallback(
@@ -148,7 +148,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	#[DataProvider('batchSigners')]
-	public function testCA05FailedUploadDoesNotNotify(bool $authenticated): void {
+	public function testFailedUploadDoesNotNotify(bool $authenticated): void {
 		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
 		$this->requestSignatureService->method('saveFile')->willThrowException(new \RuntimeException('Synthetic failure'));
 		$this->submissionNotifier->expects($this->never())->method('queue');

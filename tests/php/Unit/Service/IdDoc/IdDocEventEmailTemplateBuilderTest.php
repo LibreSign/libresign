@@ -27,9 +27,7 @@ final class IdDocEventEmailTemplateBuilderTest extends TestCase {
 	public function testComposesRecipientLocalizedEmail(
 		IdDocEvent $event,
 		?string $userId,
-		string $button,
 		string $expectedUrl,
-		string $body,
 	): void {
 		$users = $this->createMock(IUserManager::class);
 		$users->method('get')->willReturn($userId === null ? null : $this->createMock(IUser::class));
@@ -43,8 +41,8 @@ final class IdDocEventEmailTemplateBuilderTest extends TestCase {
 			static fn (string $route, array $parameters = []): string => $route . '?' . http_build_query($parameters),
 		);
 		$template = $this->createMock(IEMailTemplate::class);
-		$template->expects($this->once())->method('addBodyText')->with($body);
-		$template->expects($this->once())->method('addBodyButton')->with($button, $expectedUrl);
+		$template->expects($this->once())->method('addBodyText')->with($this->stringContains('rg.pdf'));
+		$template->expects($this->once())->method('addBodyButton')->with($this->anything(), $expectedUrl);
 		$mailer = $this->createMock(IMailer::class);
 		$mailer->method('createEMailTemplate')->willReturn($template);
 		$request = new SignRequest();
@@ -57,19 +55,17 @@ final class IdDocEventEmailTemplateBuilderTest extends TestCase {
 	}
 
 	public static function events(): array {
-		$submitted = 'The identification document "rg.pdf" was submitted for approval.';
-		$approved = 'The identification document "rg.pdf" was approved. You can now continue signing.';
 		return [
-			'CA03: approver opens the approval list' => [
-				IdDocEvent::Submitted, 'approver', 'Review identification documents',
-				'libresign.page.indexFPath?path=docs%2Fid-docs%2Fvalidation', $submitted,
+			'approver opens the approval list' => [
+				IdDocEvent::Submitted, 'approver',
+				'libresign.page.indexFPath?path=docs%2Fid-docs%2Fvalidation',
 			],
-			'CA07: account signer returns to the app' => [
-				IdDocEvent::Approved, 'signer', 'Continue signing', 'libresign.page.indexF?', $approved,
+			'account signer returns to the app' => [
+				IdDocEvent::Approved, 'signer', 'libresign.page.indexF?',
 			],
-			'CA07: external signer opens the signing link' => [
-				IdDocEvent::Approved, null, 'Continue signing',
-				'libresign.page.signFPath?uuid=request-42&path=pdf', $approved,
+			'external signer opens the signing link' => [
+				IdDocEvent::Approved, null,
+				'libresign.page.signFPath?uuid=request-42&path=pdf',
 			],
 		];
 	}

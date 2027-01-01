@@ -204,7 +204,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		)->process(31);
 	}
 
-	public function testCA08PendingApprovedIdDocNoticeForCanceledTargetFileIsCanceledBeforeTransport(): void {
+	public function testPendingApprovedIdDocNoticeForCanceledTargetFileIsCanceledBeforeTransport(): void {
 		$codec = $this->codec();
 		$delivery = $this->delivery();
 		$delivery->setEventType('id_doc_approved');

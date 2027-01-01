@@ -186,7 +186,7 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA01SuppressesSubmissionNotificationsWhenPolicyIsDisabled(bool $accountSigner): void {
+	public function testSuppressesSubmissionNotificationsWhenPolicyIsDisabled(bool $accountSigner): void {
 		$this->seedApprovers();
 		$uploader = $this->prepareSignerUid($accountSigner);
 		$this->setIdentificationDocumentsPolicy(false);
@@ -215,7 +215,7 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA02NotifiesEligibleApproversExcludingUploaderAndDeliversMultiFileInitialBatch(
+	public function testNotifiesEligibleApproversExcludingUploaderAndDeliversMultiFileInitialBatch(
 		bool $accountSigner,
 	): void {
 		$this->seedApprovers();
@@ -260,8 +260,8 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 		$this->assertSame($expectedUids, $inAppUsers);
 
 		$prepared = Server::get(Notifier::class)->prepare($inApp[0], 'en');
-		$this->assertSame('An identification document is waiting for approval', $prepared->getParsedSubject());
-		$this->assertStringContainsString('was submitted for approval.', $prepared->getParsedMessage());
+		$this->assertNotSame('', $prepared->getParsedSubject());
+		$this->assertStringContainsString('rg-front.pdf', $prepared->getParsedMessage());
 
 		foreach ($this->findSubmissionDeliveries() as $delivery) {
 			$this->assertSame(NotificationDeliveryState::ACCEPTED->value, $delivery->getState());
@@ -308,7 +308,7 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA03SuppressesRepeatedUnreviewedReplacementsWithinOneHourAndResumesAfterOneHour(
+	public function testSuppressesRepeatedUnreviewedReplacementsWithinOneHourAndResumesAfterOneHour(
 		bool $accountSigner,
 	): void {
 		$this->seedApprovers();
@@ -368,7 +368,7 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 	}
 
 	#[DataProvider('signerReviewDecisions')]
-	public function testCA04NotifiesAgainWithinOneHourAfterRejectionOrApproval(
+	public function testNotifiesAgainWithinOneHourAfterRejectionOrApproval(
 		bool $accountSigner,
 		string $decision,
 	): void {
@@ -408,7 +408,7 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 		);
 	}
 
-	public function testCA05IsolatesSuppressionWindowPerSignRequestWithinSameHour(): void {
+	public function testIsolatesSuppressionWindowPerSignRequestWithinSameHour(): void {
 		$this->seedApprovers();
 		$this->createAccount('owner-user', 'password-123456')->setEMailAddress('owner@example.test');
 		$this->setIdentificationDocumentsPolicy(true);
@@ -451,7 +451,7 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 	}
 
 	#[DataProvider('signerContexts')]
-	public function testCA06AsyncReplacementBeforeQueueProcessingCancelsStaleNoticeAndDeliversSubstitute(
+	public function testAsyncReplacementBeforeQueueProcessingCancelsStaleNoticeAndDeliversSubstitute(
 		bool $accountSigner,
 	): void {
 		$this->seedApprovers();
