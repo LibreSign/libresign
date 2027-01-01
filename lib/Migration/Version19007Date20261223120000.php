@@ -75,7 +75,7 @@ final class Version19007Date20261223120000 extends SimpleMigrationStep {
 		$ids = [];
 		$result = $qb->executeQuery();
 		try {
-			while (($row = $result->fetch()) !== false) {
+			while (($row = $result->fetchAssociative()) !== false) {
 				if ($this->wasNotifiedBeforeSignerStatuses($row['metadata'])) {
 					$ids[] = (int)$row['id'];
 				}

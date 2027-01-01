@@ -201,7 +201,7 @@ class CrlMapper extends QBMapper {
 			->executeQuery();
 
 		$stats = [];
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$stats[$row['status']] = (int)$row['count'];
 		}
 
@@ -220,7 +220,7 @@ class CrlMapper extends QBMapper {
 			->executeQuery();
 
 		$stats = [];
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$reasonCode = (int)$row['reason_code'];
 			$reason = CRLReason::tryFrom($reasonCode);
 			$stats[$reasonCode] = [

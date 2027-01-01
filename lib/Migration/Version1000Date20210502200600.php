@@ -29,7 +29,7 @@ class Version1000Date20210502200600 extends SimpleMigrationStep {
 		$query = $this->connection->getQueryBuilder();
 		$query->select('id', 'file_id')
 			->from('libresign_file_user', 'fu');
-		$this->rows = $query->executeQuery()->fetchAll();
+		$this->rows = $query->executeQuery()->fetchAllAssociative();
 	}
 
 	/**

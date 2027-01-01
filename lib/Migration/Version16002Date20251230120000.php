@@ -65,7 +65,7 @@ class Version16002Date20251230120000 extends SimpleMigrationStep {
 			->orderBy('id');
 
 		$cursor = $qb->executeQuery();
-		$row = $cursor->fetch();
+		$row = $cursor->fetchAssociative();
 		if (!$row) {
 			$cursor->closeCursor();
 			return;
@@ -77,7 +77,7 @@ class Version16002Date20251230120000 extends SimpleMigrationStep {
 
 		fputcsv($fp, array_keys($row));
 		fputcsv($fp, $row);
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			fputcsv($fp, $row);
 		}
 

@@ -84,7 +84,7 @@ class UserElementMapper extends QBMapper {
 			->from($this->getTableName(), 'ue')
 			->where($qb->expr()->eq('ue.user_id', $qb->createNamedParameter($userId)));
 		$cursor = $qb->executeQuery();
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			$row['metadata'] = json_decode((string)$row['metadata'], true);
 			$row['metadata']['deleted_account'] = [
 				'account' => $userId,

@@ -23,6 +23,10 @@ return RectorConfig::configure()
 	->withBootstrapFiles([
 		__DIR__ . '/vendor-bin/phpunit/vendor/autoload.php',
 	])
+	// Nextcloud
+	->withRules([
+		\Nextcloud\Rector\Rector\ReplaceFetchAllMethodCallRector::class,
+	])
 	->withPhpSets(php83: true)
 	->withRules([
 		\Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector::class,

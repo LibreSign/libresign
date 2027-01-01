@@ -98,7 +98,7 @@ class Version8000Date20230420125331 extends SimpleMigrationStep {
 		$result = $query->executeQuery();
 		$insert = $this->connection->getQueryBuilder()
 			->insert('libresign_identify_method');
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$insert
 				->values([
 					'file_user_id' => $insert->createNamedParameter($row['id'], IQueryBuilder::PARAM_INT),
@@ -121,7 +121,7 @@ class Version8000Date20230420125331 extends SimpleMigrationStep {
 		$result = $query->executeQuery();
 		$insert = $this->connection->getQueryBuilder()
 			->insert('libresign_identify_method');
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$insert
 				->values([
 					'file_user_id' => $insert->createNamedParameter($row['id'], IQueryBuilder::PARAM_INT),

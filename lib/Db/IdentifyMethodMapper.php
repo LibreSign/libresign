@@ -40,7 +40,7 @@ class IdentifyMethodMapper extends QBMapper {
 			);
 		$cursor = $qb->executeQuery();
 		$this->methodsBySignRequest[$signRequestId] = [];
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			$this->methodsBySignRequest[$signRequestId][] = $this->mapRowToEntity($row);
 		}
 		return $this->methodsBySignRequest[$signRequestId];
@@ -64,7 +64,7 @@ class IdentifyMethodMapper extends QBMapper {
 				->where($qb->expr()->in('im.sign_request_id', $qb->createNamedParameter($missing, IQueryBuilder::PARAM_INT_ARRAY)));
 
 			$cursor = $qb->executeQuery();
-			while ($row = $cursor->fetch()) {
+			while ($row = $cursor->fetchAssociative()) {
 				$entity = $this->mapRowToEntity($row);
 				$signRequestId = $entity->getSignRequestId();
 				$this->methodsBySignRequest[$signRequestId][] = $entity;
@@ -129,7 +129,7 @@ class IdentifyMethodMapper extends QBMapper {
 			->where($qb->expr()->in('im.identifier_key', $qb->createNamedParameter(['account', 'email'], IQueryBuilder::PARAM_STR_ARRAY), IQueryBuilder::PARAM_STR_ARRAY))
 			->andWhere($qb->expr()->eq('im.identifier_value', $qb->createNamedParameter($userId)));
 		$cursor = $qb->executeQuery();
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			if (is_string($row['metadata']) && !empty($row['metadata'])) {
 				$row['metadata'] = json_decode($row['metadata'], true);
 			}
@@ -212,7 +212,7 @@ class IdentifyMethodMapper extends QBMapper {
 
 		$cursor = $qb->executeQuery();
 		$return = [];
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			$return[] = $row;
 		}
 		return $return;
