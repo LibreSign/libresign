@@ -14,6 +14,14 @@
 			</template>
 		</NcAppNavigationItem>
 		<NcAppNavigationItem
+			v-if="isAuthenticated"
+			:name="myCertificatesLabel"
+			:to="{name: 'MyCertificates'}">
+			<template #icon>
+				<NcIconSvgWrapper class="certificates-icon" :path="mdiCertificate" :size="20" />
+			</template>
+		</NcAppNavigationItem>
+		<NcAppNavigationItem
 			v-if="canManagePreferences"
 			:name="t('libresign', 'Preferences')"
 			:to="{name: 'Preferences'}">
@@ -54,6 +62,7 @@ import type { RealPolicyPersonalPreferenceContext } from '../../views/Settings/P
 
 import {
 	mdiAccount,
+	mdiCertificate,
 	mdiCogOutline,
 	mdiShieldCheckOutline,
 	mdiStar,
@@ -80,6 +89,9 @@ defineOptions({
 })
 
 const isAdmin = getCurrentUser()?.isAdmin ?? false
+const isAuthenticated = getCurrentUser() !== null
+// TRANSLATORS Navigation entry opening the page with the certificate actions of the signed-in user.
+const myCertificatesLabel = t('libresign', 'My certificates')
 const config = loadState<{ can_manage_group_policies?: boolean }>('libresign', 'config', {})
 const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimental_features', false)
 const canManageGroupPolicies = config.can_manage_group_policies === true
