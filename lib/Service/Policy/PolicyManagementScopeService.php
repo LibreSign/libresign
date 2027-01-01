@@ -150,11 +150,22 @@ final class PolicyManagementScopeService {
 
 		if ($this->subAdmin->isSubAdmin($user)) {
 			$groupIds = $this->resolveSubAdminManagedGroupIds($user);
-			return $this->filterVisibleRuleCountsForManagedGroups(
+			$ruleCounts = $this->filterVisibleRuleCountsForManagedGroups(
 				$this->policyService->getRuleCounts($groupIds, []),
 				$user,
 				$groupIds,
 			);
+
+			// The counts above cover the groups the actor belongs to, but this
+			// policy is managed only in the groups the actor administers.
+			if (isset($ruleCounts[ExternalSignerIntegrationPolicy::KEY])) {
+				$ruleCounts[ExternalSignerIntegrationPolicy::KEY]['groupCount'] = $this->policyService->countVisibleGroupPoliciesForTargets(
+					ExternalSignerIntegrationPolicy::KEY,
+					$this->resolveSubAdminAdministeredGroupIds($user),
+				);
+			}
+
+			return $ruleCounts;
 		}
 
 		return [];

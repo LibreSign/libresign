@@ -297,6 +297,35 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 		);
 	}
 
+	/** @param list<string> $memberGroupIds */
+	#[DataProvider('provideMemberGroupsOfSubAdmin')]
+	public function testVisibleRuleCountsForExternalSignerIntegrationPolicyFollowAdministeredGroups(array $memberGroupIds, int $rulesInMemberGroups): void {
+		$this->groupManager->method('isAdmin')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->willReturn(true);
+		$this->groupManager->method('getUserGroupIds')->willReturn($memberGroupIds);
+
+		$administeredGroup = $this->createMock(IGroup::class);
+		$administeredGroup->method('getGID')->willReturn('administered');
+		$this->subAdmin->method('getSubAdminsGroups')->willReturn([$administeredGroup]);
+
+		$this->policyService->method('getRuleCounts')->willReturn([
+			ExternalSignerIntegrationPolicy::KEY => ['groupCount' => $rulesInMemberGroups, 'userCount' => 0, 'everyoneCount' => 0],
+		]);
+		$this->policyService->method('countVisibleGroupPoliciesForTargets')
+			->willReturnCallback(static fn (string $policyKey, array $groupIds): int => $groupIds === ['administered'] ? 1 : 0);
+
+		$counts = $this->service->resolveVisibleRuleCountsForCurrentActor();
+
+		$this->assertSame(1, $counts[ExternalSignerIntegrationPolicy::KEY]['groupCount']);
+	}
+
+	/** @return iterable<string, array{0: list<string>, 1: int}> */
+	public static function provideMemberGroupsOfSubAdmin(): iterable {
+		yield 'no group membership' => [[], 0];
+		yield 'member of a group without rule' => [['member'], 0];
+		yield 'member of groups with rules' => [['member', 'other'], 2];
+	}
+
 	public function testResolveCurrentActorManageableGroupIdsForExternalSignerIntegrationPolicyPreservesExactNonBlankAdministeredGroupIds(): void {
 		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
 		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
