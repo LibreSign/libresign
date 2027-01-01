@@ -43,7 +43,7 @@ final class Version19006Date20261130190000Test extends TestCase {
 		$documentTable->method('hasColumn')->willReturnCallback(static fn (string $name): bool => in_array($name, $existingColumns, true));
 		$addedColumns = [];
 		$column = $this->createMock(IColumn::class);
-		$documentTable->method('addColumn')->willReturnCallback(static function (string $name, string $type, array $options) use (&$addedColumns, $column): IColumn {
+		$documentTable->method('addColumn')->willReturnCallback(static function (string $name, ColumnType $type, array $options) use (&$addedColumns, $column): IColumn {
 			$addedColumns[$name] = [$type, $options];
 			return $column;
 		});
