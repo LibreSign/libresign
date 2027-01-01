@@ -234,7 +234,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/certificate', requirements: ['apiVersion' => '(v1)'])]
 	public function loadCertificate(): DataResponse {
 		$engine = $this->certificateEngineFactory->getEngine();
-		/** @var LibresignCertificateDataGenerated */
+		/** @var LibresignCertificateDataGenerated $certificate */
 		$certificate = $engine->toArray();
 
 		return new DataResponse($certificate);

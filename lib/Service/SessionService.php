@@ -11,8 +11,8 @@ namespace OCA\Libresign\Service;
 use OCP\ISession;
 
 class SessionService {
-	public const NO_RENEWAL_INTERVAL = 0;
-	public const NO_MAXIMUM_VALIDITY = 0;
+	public const int NO_RENEWAL_INTERVAL = 0;
+	public const int NO_MAXIMUM_VALIDITY = 0;
 
 	public function __construct(
 		protected ISession $session,
@@ -72,6 +72,6 @@ class SessionService {
 	}
 
 	public function isAuthenticated(): bool {
-		return $this->session->get('user_id') ? true : false;
+		return (bool)$this->session->get('user_id');
 	}
 }

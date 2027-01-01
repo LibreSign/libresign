@@ -15,8 +15,8 @@ use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Migration\Version19002Date20261025000000;
 use OCA\Libresign\Migration\Version19004Date20261029000000;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\Schema\ColumnType;
 use OCP\DB\Schema\ITable;
-use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
@@ -271,7 +271,7 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		$table->expects($this->exactly(2))->method('hasColumn')->with('attempt_count')
 			->willReturnOnConsecutiveCalls(false, true);
 		$table->expects($this->once())->method('addColumn')
-			->with('attempt_count', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			->with('attempt_count', ColumnType::Integer, ['notnull' => true, 'default' => 0]);
 		$schema = $this->createMock(ISchemaWrapper::class);
 		$schema->method('hasTable')->with('libresign_notification_delivery')->willReturn(true);
 		$schema->method('getTable')->with('libresign_notification_delivery')->willReturn($table);

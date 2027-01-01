@@ -39,6 +39,8 @@ final class RequestSignGroupsPolicy implements IPolicyDefinitionProvider {
 					'denyGroups' => RequestSignGroupsPolicyValue::DEFAULT_DENY_GROUPS,
 				]),
 				allowedValues: static fn (PolicyContext $context): array => [],
+				supportsRequestOverride: false,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static fn (mixed $rawValue): mixed => RequestSignGroupsPolicyValue::encode($rawValue),
 				validator: static function (mixed $value): void {
 					if (!is_string($value)) {
@@ -52,9 +54,6 @@ final class RequestSignGroupsPolicy implements IPolicyDefinitionProvider {
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				supportsUserPreference: false,
-				supportsRequestOverride: false,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
-				supportedScopes: [PolicySpec::SCOPE_SYSTEM, PolicySpec::SCOPE_GROUP],
 				visibleGroupCountFilter: static fn (PolicyContext $context, ?PolicyLayer $systemPolicy): bool => !$context->getActorRole()->canManageSystemPolicies,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
@@ -104,6 +103,7 @@ final class RequestSignGroupsPolicy implements IPolicyDefinitionProvider {
 						throw new \InvalidArgumentException('This group is already authorized by a system administrator. Add a deny rule to override it.');
 					}
 				},
+				supportedScopes: [PolicySpec::SCOPE_SYSTEM, PolicySpec::SCOPE_GROUP],
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . $normalizedKey),
 		};

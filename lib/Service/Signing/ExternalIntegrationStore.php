@@ -100,7 +100,7 @@ final class ExternalIntegrationStore {
 			->from(self::TABLE)
 			->where($qb->expr()->isNull('deleted_at'))
 			->andWhere($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC')
+			->orderBy('id', \SortDirection::Ascending)
 			->setMaxResults($pageSize + 1)
 			->executeQuery()->fetchAllAssociative();
 

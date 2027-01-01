@@ -12,7 +12,7 @@ namespace OCA\Libresign\Migration;
 use Closure;
 use OCA\Libresign\AppInfo\Application;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
@@ -30,12 +30,12 @@ class Version11000Date20250103005204 extends SimpleMigrationStep {
 	 */
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
-		/** @var ISchemaWrapper */
+		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 
 		$tableFile = $schema->getTable('libresign_file');
 		if (!$tableFile->hasColumn('signed_hash')) {
-			$tableFile->addColumn('signed_hash', Types::STRING, [
+			$tableFile->addColumn('signed_hash', ColumnType::String, [
 				'notnull' => false,
 				'length' => 64,
 			]);
@@ -43,7 +43,7 @@ class Version11000Date20250103005204 extends SimpleMigrationStep {
 
 		$tableSignRequest = $schema->getTable('libresign_sign_request');
 		if (!$tableSignRequest->hasColumn('signed_hash')) {
-			$tableSignRequest->addColumn('signed_hash', Types::STRING, [
+			$tableSignRequest->addColumn('signed_hash', ColumnType::String, [
 				'notnull' => false,
 				'length' => 64,
 			]);

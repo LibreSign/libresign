@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Db;
 
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setId(int $id)
@@ -28,11 +28,11 @@ class PermissionSetBinding extends Entity {
 	protected ?\DateTime $createdAt = null;
 
 	public function __construct() {
-		$this->addType('id', Types::INTEGER);
-		$this->addType('permissionSetId', Types::INTEGER);
-		$this->addType('targetType', Types::STRING);
-		$this->addType('targetId', Types::STRING);
-		$this->addType('createdAt', Types::DATETIME);
+		$this->addType('id', ColumnType::Integer);
+		$this->addType('permissionSetId', ColumnType::Integer);
+		$this->addType('targetType', ColumnType::String);
+		$this->addType('targetId', ColumnType::String);
+		$this->addType('createdAt', ColumnType::Datetime);
 	}
 
 	/**

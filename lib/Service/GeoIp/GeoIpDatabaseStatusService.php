@@ -23,7 +23,7 @@ use Psr\Log\LoggerInterface;
  */
 class GeoIpDatabaseStatusService {
 	/** @var list<string> */
-	public const SUPPORTED_DATABASE_TYPES = [
+	public const array SUPPORTED_DATABASE_TYPES = [
 		'GeoIP2-City',
 		'GeoLite2-City',
 	];

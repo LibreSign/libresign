@@ -43,7 +43,7 @@ class ApiTestCase extends AppDataTestCase {
 		$data = json_decode(file_get_contents('openapi-full.json'), true);
 		$data['servers'][] = ['url' => '/ocs/v2.php/ocsapp/apps/libresign'];
 		$data = $this->removeBasePath($data);
-		/** @var OpenApiSchema */
+		/** @var OpenApiSchema $schema */
 		$schema = \ByJG\ApiTools\Base\Schema::getInstance($data);
 		$this->setSchema($schema);
 

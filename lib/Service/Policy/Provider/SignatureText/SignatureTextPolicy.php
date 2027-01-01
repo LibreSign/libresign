@@ -47,19 +47,15 @@ final class SignatureTextPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: $defaultConsolidatedValue,
 				allowedValues: [],
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: fn (mixed $rawValue): string => $this->encodeConsolidatedValue(
 					$this->normalizeConsolidatedValue($rawValue),
 				),
-				persistenceValidator: static function (mixed $value, PolicyContext $_context): void {
-					$template = SignatureTextPolicyValue::normalize($value)['template'];
-					if ($template !== '') {
-						SandboxedTemplateRenderer::validate($template);
-					}
-				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
-				compositeChildren: [CollectMetadataPolicy::KEY],
+				resolvedStateMeta: [
+					'defaultSystemValue' => $defaultConsolidatedValue,
+				],
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {
@@ -98,9 +94,13 @@ final class SignatureTextPolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
-				resolvedStateMeta: [
-					'defaultSystemValue' => $defaultConsolidatedValue,
-				],
+				compositeChildren: [CollectMetadataPolicy::KEY],
+				persistenceValidator: static function (mixed $value, PolicyContext $_context): void {
+					$template = SignatureTextPolicyValue::normalize($value)['template'];
+					if ($template !== '') {
+						SandboxedTemplateRenderer::validate($template);
+					}
+				},
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . $normalizedKey),
 		};

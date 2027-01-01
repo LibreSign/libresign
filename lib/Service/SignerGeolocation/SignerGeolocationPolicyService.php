@@ -28,7 +28,7 @@ use OCP\IL10N;
  * device geolocation disabled.
  */
 class SignerGeolocationPolicyService {
-	public const METADATA_REQUIREMENT_KEY = 'deviceGeolocationRequirement';
+	public const string METADATA_REQUIREMENT_KEY = 'deviceGeolocationRequirement';
 
 	/** @var FrozenFilePolicySnapshotResolver<array{mode: string}> */
 	private FrozenFilePolicySnapshotResolver $frozenSnapshotResolver;

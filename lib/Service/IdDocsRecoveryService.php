@@ -29,12 +29,12 @@ use Psr\Log\LoggerInterface;
 class IdDocsRecoveryService {
 	use TTransactional;
 
-	public const STATUS_AFFECTED = 'affected';
-	public const STATUS_ALREADY_CORRECT = 'already_correct';
-	public const STATUS_AMBIGUOUS = 'ambiguous';
-	public const STATUS_UNRECOVERABLE = 'unrecoverable';
-	public const STATUS_RECOVERED = 'recovered';
-	public const STATUS_FAILED = 'failed';
+	public const string STATUS_AFFECTED = 'affected';
+	public const string STATUS_ALREADY_CORRECT = 'already_correct';
+	public const string STATUS_AMBIGUOUS = 'ambiguous';
+	public const string STATUS_UNRECOVERABLE = 'unrecoverable';
+	public const string STATUS_RECOVERED = 'recovered';
+	public const string STATUS_FAILED = 'failed';
 
 	public function __construct(
 		private IdDocsMapper $idDocsMapper,

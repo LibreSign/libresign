@@ -12,8 +12,8 @@ use OCP\ICache;
 use OCP\ICacheFactory;
 
 class StatusCacheService {
-	public const STATUS_KEY_PREFIX = 'libresign_status_';
-	public const DEFAULT_TTL = 300;
+	public const string STATUS_KEY_PREFIX = 'libresign_status_';
+	public const int DEFAULT_TTL = 300;
 
 	private ICache $cache;
 

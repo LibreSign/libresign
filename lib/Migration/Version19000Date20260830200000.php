@@ -11,7 +11,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -33,7 +33,7 @@ class Version19000Date20260830200000 extends SimpleMigrationStep {
 			return null;
 		}
 
-		$table->addColumn('participant_role', Types::STRING, [
+		$table->addColumn('participant_role', ColumnType::String, [
 			'notnull' => true,
 			'length' => 32,
 			'default' => 'signer',

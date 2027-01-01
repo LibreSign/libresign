@@ -70,10 +70,10 @@ class FileService {
 	private array $certData = [];
 	private stdClass $fileData;
 	private FileResponseOptions $options;
-	public const IDENTIFICATION_DOCUMENTS_DISABLED = 0;
-	public const IDENTIFICATION_DOCUMENTS_NEED_SEND = 1;
-	public const IDENTIFICATION_DOCUMENTS_NEED_APPROVAL = 2;
-	public const IDENTIFICATION_DOCUMENTS_APPROVED = 3;
+	public const int IDENTIFICATION_DOCUMENTS_DISABLED = 0;
+	public const int IDENTIFICATION_DOCUMENTS_NEED_SEND = 1;
+	public const int IDENTIFICATION_DOCUMENTS_NEED_APPROVAL = 2;
+	public const int IDENTIFICATION_DOCUMENTS_APPROVED = 3;
 	public function __construct(
 		protected FileMapper $fileMapper,
 		protected SignRequestMapper $signRequestMapper,

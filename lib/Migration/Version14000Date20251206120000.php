@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -26,7 +26,7 @@ class Version14000Date20251206120000 extends SimpleMigrationStep {
 		if ($schema->hasTable('libresign_sign_request')) {
 			$tableSignRequest = $schema->getTable('libresign_sign_request');
 			if (!$tableSignRequest->hasColumn('docmdp_level')) {
-				$tableSignRequest->addColumn('docmdp_level', Types::SMALLINT, [
+				$tableSignRequest->addColumn('docmdp_level', ColumnType::Smallint, [
 					'notnull' => true,
 					'default' => 0,
 					'comment' => 'DocMDP permission level: 0=none, 1=no changes, 2=form fill, 3=form fill + annotations',
@@ -37,7 +37,7 @@ class Version14000Date20251206120000 extends SimpleMigrationStep {
 		if ($schema->hasTable('libresign_file')) {
 			$tableFile = $schema->getTable('libresign_file');
 			if (!$tableFile->hasColumn('modification_status')) {
-				$tableFile->addColumn('modification_status', Types::SMALLINT, [
+				$tableFile->addColumn('modification_status', ColumnType::Smallint, [
 					'notnull' => true,
 					'default' => 0,
 					'comment' => 'DocMDP modification detection status: 0=unchecked, 1=unmodified, 2=allowed, 3=violation',

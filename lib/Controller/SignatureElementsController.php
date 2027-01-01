@@ -404,8 +404,8 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 			}
 			$this->accountService->deleteSignatureElement(
 				user: $this->userSession->getUser(),
-				nodeId: $nodeId,
 				sessionId: $this->sessionService->getSessionId(),
+				nodeId: $nodeId,
 			);
 		} catch (DoesNotExistException|\OCP\Files\NotFoundException) {
 			return new DataResponse(

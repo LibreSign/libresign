@@ -49,6 +49,8 @@ final class MailSenderStrategyPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: self::STRATEGY_SYSTEM,
 				allowedValues: self::STRATEGIES,
+				supportsRequestOverride: false,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static fn (mixed $rawValue): string => strtolower(trim((string)$rawValue)),
 				validator: static function (mixed $value): void {
 					if (!is_string($value) || !in_array($value, self::STRATEGIES, true)) {
@@ -57,8 +59,6 @@ final class MailSenderStrategyPolicy implements IPolicyDefinitionProvider {
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				supportsUserPreference: false,
-				supportsRequestOverride: false,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				resolvedStateMeta: fn (): array => [
 					'mailProviderAvailable' => $this->mailProviderManager->has(),
 				],

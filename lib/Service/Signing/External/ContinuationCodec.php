@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 final class ContinuationCodec {
-	private const MAX_SECRET_JSON = 64 * 1024;
+	private const int MAX_SECRET_JSON = 64 * 1024;
 
 	/** @param array<string, string> $secrets */
 	public static function encode(#[\SensitiveParameter] array $secrets): string {

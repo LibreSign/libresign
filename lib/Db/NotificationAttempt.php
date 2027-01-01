@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Db;
 
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setDeliveryId(int $value)
@@ -31,8 +31,8 @@ final class NotificationAttempt extends Entity {
 	protected ?\DateTime $finishedAt = null;
 
 	public function __construct() {
-		$this->addType('deliveryId', Types::INTEGER);
-		$this->addType('startedAt', Types::DATETIME);
-		$this->addType('finishedAt', Types::DATETIME);
+		$this->addType('deliveryId', ColumnType::Integer);
+		$this->addType('startedAt', ColumnType::Datetime);
+		$this->addType('finishedAt', ColumnType::Datetime);
 	}
 }

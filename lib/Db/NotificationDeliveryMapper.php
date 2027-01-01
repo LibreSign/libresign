@@ -17,7 +17,7 @@ use OCP\IDBConnection;
 
 /** @template-extends QBMapper<NotificationDelivery> */
 class NotificationDeliveryMapper extends QBMapper {
-	public const MAX_ATTEMPTS = 5;
+	public const int MAX_ATTEMPTS = 5;
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'libresign_notification_delivery', NotificationDelivery::class);
 	}
@@ -190,7 +190,7 @@ class NotificationDeliveryMapper extends QBMapper {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())
 			->where($qb->expr()->eq('state', $qb->createNamedParameter(NotificationDeliveryState::PENDING->value)))
-			->orderBy('created_at', 'ASC')->addOrderBy('id', 'ASC')
+			->orderBy('created_at', \SortDirection::Ascending)->addOrderBy('id', \SortDirection::Ascending)
 			->setMaxResults($limit);
 		return $this->findEntities($qb);
 	}
@@ -213,7 +213,7 @@ class NotificationDeliveryMapper extends QBMapper {
 					$qb->expr()->lte('next_attempt_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE)),
 				),
 			))
-			->orderBy('id', 'ASC')->setMaxResults($limit);
+			->orderBy('id', \SortDirection::Ascending)->setMaxResults($limit);
 		return $this->findEntities($qb);
 	}
 

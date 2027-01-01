@@ -73,8 +73,8 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 			key: $key,
 			defaultValue: $defaultValue,
 			normalizer: static fn (mixed $rawValue): int => self::normalizeNonNegativeInt($rawValue, $defaultValue),
-			supportsUserPreference: false,
 			supportsRequestOverride: false,
+			supportsUserPreference: false,
 			compositeChildren: $compositeChildren,
 			helper: $helper,
 			parentPolicyKey: $parentPolicyKey,
@@ -93,8 +93,8 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 			key: $key,
 			defaultValue: $defaultValue,
 			normalizer: static fn (mixed $rawValue): int => self::normalizePositiveInt($rawValue, $defaultValue),
-			supportsUserPreference: false,
 			supportsRequestOverride: false,
+			supportsUserPreference: false,
 			compositeChildren: $compositeChildren,
 			helper: $helper,
 			parentPolicyKey: $parentPolicyKey,
@@ -117,11 +117,11 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 			key: $key,
 			defaultSystemValue: $defaultValue,
 			allowedValues: [],
+			supportsRequestOverride: $supportsRequestOverride,
+			requestLifecycle: $requestLifecycle,
 			normalizer: $normalizer,
 			appConfigKey: $key,
 			supportsUserPreference: $supportsUserPreference,
-			supportsRequestOverride: $supportsRequestOverride,
-			requestLifecycle: $requestLifecycle,
 			groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 				$actorRole = $context->getActorRole();
 				if ($actorRole->canManageSystemPolicies) {
@@ -160,9 +160,9 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 				return $existingPolicy->isCreatedBySystemAdmin();
 			},
 			supportsGroupAdminDelegation: true,
-			compositeChildren: $compositeChildren,
 			helper: $helper,
 			parentPolicyKey: $parentPolicyKey,
+			compositeChildren: $compositeChildren,
 		);
 	}
 

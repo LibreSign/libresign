@@ -15,9 +15,9 @@ use OCA\Libresign\Exception\LibresignException;
 use OCP\IL10N;
 
 class SignerGeolocationMetadataValidator {
-	public const METADATA_GEOLOCATION_KEY = 'geolocation';
-	public const METADATA_DEVICE_KEY = 'device';
-	public const METADATA_IP_KEY = 'ip';
+	public const string METADATA_GEOLOCATION_KEY = 'geolocation';
+	public const string METADATA_DEVICE_KEY = 'device';
+	public const string METADATA_IP_KEY = 'ip';
 
 	public function __construct(
 		private SignerGeolocationPolicyService $signerGeolocationPolicyService,

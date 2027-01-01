@@ -39,6 +39,8 @@ final class SignatureFlowPolicy implements IPolicyDefinitionProvider {
 					SignatureFlow::PARALLEL->value,
 					SignatureFlow::ORDERED_NUMERIC->value,
 				],
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 				normalizer: static function (mixed $rawValue): mixed {
 					if ($rawValue instanceof SignatureFlow) {
 						return $rawValue->value;
@@ -47,8 +49,7 @@ final class SignatureFlowPolicy implements IPolicyDefinitionProvider {
 					return $rawValue;
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+				resolutionMode: PolicySpec::RESOLUTION_MODE_VALUE_CHOICE,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {
@@ -87,7 +88,6 @@ final class SignatureFlowPolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
-				resolutionMode: PolicySpec::RESOLUTION_MODE_VALUE_CHOICE,
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

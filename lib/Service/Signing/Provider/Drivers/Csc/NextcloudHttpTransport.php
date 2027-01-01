@@ -21,7 +21,7 @@ use OCP\IConfig;
 use Psr\Log\LoggerInterface;
 
 final readonly class NextcloudHttpTransport implements HttpClientInterface {
-	private const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+	private const int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 	private const array CURL_ERRORS_BEFORE_SENDING = [
 		CURLE_UNSUPPORTED_PROTOCOL,
 		CURLE_URL_MALFORMAT,

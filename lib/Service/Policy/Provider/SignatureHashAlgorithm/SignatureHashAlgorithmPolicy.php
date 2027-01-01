@@ -43,6 +43,8 @@ final class SignatureHashAlgorithmPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: 'SHA256',
 				allowedValues: self::ALGORITHMS,
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static fn (mixed $rawValue): string => strtoupper(trim((string)$rawValue)),
 				validator: static function (mixed $value): void {
 					if (!is_string($value) || !in_array($value, self::ALGORITHMS, true)) {
@@ -50,8 +52,6 @@ final class SignatureHashAlgorithmPolicy implements IPolicyDefinitionProvider {
 					}
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {

@@ -12,7 +12,7 @@ use OCA\Libresign\AppInfo\Application;
 use OCP\IAppConfig;
 
 class GeoIpConfigService {
-	public const APP_CONFIG_KEY = 'geoip_database_path';
+	public const string APP_CONFIG_KEY = 'geoip_database_path';
 
 	public function __construct(
 		private IAppConfig $appConfig,

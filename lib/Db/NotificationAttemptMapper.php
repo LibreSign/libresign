@@ -46,7 +46,7 @@ class NotificationAttemptMapper extends QBMapper {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())
 			->where($qb->expr()->eq('delivery_id', $qb->createNamedParameter($deliveryId, IQueryBuilder::PARAM_INT)))
-			->orderBy('started_at', 'ASC');
+			->orderBy('started_at', \SortDirection::Ascending);
 		return $this->findEntities($qb);
 	}
 

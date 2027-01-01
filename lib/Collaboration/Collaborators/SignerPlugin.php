@@ -16,7 +16,7 @@ use OCP\Collaboration\Collaborators\SearchResultType;
 use OCP\IUserSession;
 
 class SignerPlugin implements ISearchPlugin {
-	public const TYPE_SIGNER = 50; // IShare::TYPE_SIGNER = 50; It's a custom share type. Not defined in OCP\Share\IShare
+	public const int TYPE_SIGNER = 50; // IShare::TYPE_SIGNER = 50; It's a custom share type. Not defined in OCP\Share\IShare
 
 	public function __construct(
 		protected IdentifyMethodMapper $identifyMethodMapper,

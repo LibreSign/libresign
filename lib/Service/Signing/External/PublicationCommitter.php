@@ -259,7 +259,7 @@ final class PublicationCommitter implements PublicationTransaction {
 		$raw = $qb->select('metadata')->from('libresign_sign_request')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($requestId, IQueryBuilder::PARAM_INT)))
 			->executeQuery()->fetchOne();
-		$metadata = $raw === null || $raw === false || $raw === '' ? [] : json_decode((string)$raw, true, 64, JSON_THROW_ON_ERROR);
+		$metadata = in_array($raw, [null, false, ''], true) ? [] : json_decode((string)$raw, true, 64, JSON_THROW_ON_ERROR);
 		if (!is_array($metadata) || (array_is_list($metadata) && $metadata !== [])) {
 			throw new \DomainException('Malformed signer metadata');
 		}

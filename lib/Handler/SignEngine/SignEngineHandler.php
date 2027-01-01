@@ -236,7 +236,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 
 		try {
 			$folder = $this->folderService->getFolder();
-			/** @var \OCP\Files\File */
+			/** @var \OCP\Files\File $node */
 			$node = $folder->get($this->pfxFilename);
 			$certificate = $node->getContent();
 		} catch (NotFoundException $e) {

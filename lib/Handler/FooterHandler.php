@@ -33,7 +33,7 @@ use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
 
 class FooterHandler {
-	public const DEFAULT_TEMPLATE_PATH = __DIR__ . '/Templates/footer.twig';
+	public const string DEFAULT_TEMPLATE_PATH = __DIR__ . '/Templates/footer.twig';
 
 	private QrCode $qrCode;
 	private ?string $policyValue = null;

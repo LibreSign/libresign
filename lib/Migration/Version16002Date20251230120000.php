@@ -11,7 +11,7 @@ namespace OCA\Libresign\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\IDBConnection;
@@ -42,7 +42,7 @@ class Version16002Date20251230120000 extends SimpleMigrationStep {
 		if ($schema->hasTable('libresign_user_element')) {
 			$table = $schema->getTable('libresign_user_element');
 			if (!$table->hasColumn('node_id')) {
-				$table->addColumn('node_id', Types::BIGINT, [
+				$table->addColumn('node_id', ColumnType::Bigint, [
 					'notnull' => false,
 					'unsigned' => true,
 				]);

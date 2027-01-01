@@ -786,7 +786,7 @@ class RequestSignatureService {
 						],
 						displayName: $signer['displayName'] ?? '',
 						description: $signer['description'] ?? null,
-						notify: $shouldNotify && !($deferNotifications && $participantRole->canSign()),
+						notify: $shouldNotify && (!$deferNotifications || !$participantRole->canSign()),
 						fileId: $file->getId(),
 						signingOrder: $signingOrder,
 						fileStatus: $participantRole->canSign() ? $signerFileStatus : $fileStatus,

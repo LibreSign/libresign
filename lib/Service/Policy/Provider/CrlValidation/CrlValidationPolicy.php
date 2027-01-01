@@ -37,15 +37,11 @@ final class CrlValidationPolicy implements IPolicyDefinitionProvider {
 					false,
 					true,
 				],
-				normalizer: static fn (mixed $rawValue): bool => filter_var($rawValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false,
-				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportedScopes: [
-					PolicySpec::SCOPE_SYSTEM,
-					PolicySpec::SCOPE_GROUP,
-				],
-				supportsUserPreference: false,
 				supportsRequestOverride: false,
 				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+				normalizer: static fn (mixed $rawValue): bool => filter_var($rawValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false,
+				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
+				supportsUserPreference: false,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 
@@ -97,6 +93,10 @@ final class CrlValidationPolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
+				supportedScopes: [
+					PolicySpec::SCOPE_SYSTEM,
+					PolicySpec::SCOPE_GROUP,
+				],
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

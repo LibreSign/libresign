@@ -22,11 +22,11 @@ use OCP\IUser;
 use OCP\User\Exceptions\UserNotFoundException;
 
 class FileInputValidator {
-	public const TYPE_TO_SIGN = 1;
-	public const TYPE_VISIBLE_ELEMENT_PDF = 2;
-	public const TYPE_VISIBLE_ELEMENT_USER = 3;
-	public const TYPE_ACCOUNT_DOCUMENT = 4;
-	public const VALID_MIMETIPE = [
+	public const int TYPE_TO_SIGN = 1;
+	public const int TYPE_VISIBLE_ELEMENT_PDF = 2;
+	public const int TYPE_VISIBLE_ELEMENT_USER = 3;
+	public const int TYPE_ACCOUNT_DOCUMENT = 4;
+	public const array VALID_MIMETIPE = [
 		'application/pdf',
 		'image/png',
 	];

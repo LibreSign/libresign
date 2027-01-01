@@ -17,8 +17,8 @@ use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use OCP\AppFramework\Db\DoesNotExistException;
 
 class FileStatusService {
-	public const POLICY_SNAPSHOT_FROZEN_AT = 'policy_snapshot_frozen_at';
-	public const READY_EVENT_ID_METADATA_KEY = 'ready_event_id';
+	public const string POLICY_SNAPSHOT_FROZEN_AT = 'policy_snapshot_frozen_at';
+	public const string READY_EVENT_ID_METADATA_KEY = 'ready_event_id';
 
 	public function __construct(
 		private FileMapper $fileMapper,

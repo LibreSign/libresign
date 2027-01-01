@@ -968,7 +968,7 @@ abstract class AEngineHandler implements IEngineHandler {
 
 	private function checkCertificateRevoked(string $serialNumber): bool {
 		try {
-			/** @var \OCA\Libresign\Service\Crl\CrlService */
+			/** @var \OCA\Libresign\Service\Crl\CrlService $crlService */
 			$crlService = \OCP\Server::get(\OCA\Libresign\Service\Crl\CrlService::class);
 			$status = $crlService->getCertificateStatus($serialNumber);
 			return $status['status'] === 'revoked';

@@ -32,6 +32,8 @@ final class ExternalSigningPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: false,
 				allowedValues: [false, true],
+				supportsRequestOverride: false,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static function (mixed $value): mixed {
 					return match ($value) {
 						true, 'true', 1, '1' => true,
@@ -40,14 +42,7 @@ final class ExternalSigningPolicy implements IPolicyDefinitionProvider {
 					};
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: false,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				supportsUserPreference: false,
-				supportedScopes: [
-					PolicySpec::SCOPE_SYSTEM,
-					PolicySpec::SCOPE_GROUP,
-					PolicySpec::SCOPE_USER,
-				],
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 
@@ -99,6 +94,11 @@ final class ExternalSigningPolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
+				supportedScopes: [
+					PolicySpec::SCOPE_SYSTEM,
+					PolicySpec::SCOPE_GROUP,
+					PolicySpec::SCOPE_USER,
+				],
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

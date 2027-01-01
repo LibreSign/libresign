@@ -10,7 +10,7 @@ namespace OCA\Libresign\Db;
 
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setSignRequestId(int $signRequestId)
@@ -44,16 +44,16 @@ class IdentifyMethod extends Entity {
 	protected ?array $metadata = null;
 
 	public function __construct() {
-		$this->addType('signRequestId', Types::INTEGER);
-		$this->addType('mandatory', Types::INTEGER);
-		$this->addType('code', Types::STRING);
-		$this->addType('identifierKey', Types::STRING);
-		$this->addType('identifierValue', Types::STRING);
-		$this->addType('attempts', Types::INTEGER);
-		$this->addType('identifiedAtDate', Types::DATETIME);
-		$this->addType('lastAttemptDate', Types::DATETIME);
-		$this->addType('codeAttemptAt', Types::DATETIME);
-		$this->addType('metadata', Types::JSON);
+		$this->addType('signRequestId', ColumnType::Integer);
+		$this->addType('mandatory', ColumnType::Integer);
+		$this->addType('code', ColumnType::String);
+		$this->addType('identifierKey', ColumnType::String);
+		$this->addType('identifierValue', ColumnType::String);
+		$this->addType('attempts', ColumnType::Integer);
+		$this->addType('identifiedAtDate', ColumnType::Datetime);
+		$this->addType('lastAttemptDate', ColumnType::Datetime);
+		$this->addType('codeAttemptAt', ColumnType::Datetime);
+		$this->addType('metadata', ColumnType::Json);
 	}
 
 	public function setIdentifiedAtDate(null|string|\DateTime $identifiedAtDate): void {

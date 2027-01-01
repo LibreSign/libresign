@@ -23,7 +23,7 @@ use OCP\Settings\ISettings;
 use OCP\Util;
 
 class Admin implements ISettings {
-	public const PASSWORD_PLACEHOLDER = '••••••••';
+	public const string PASSWORD_PLACEHOLDER = '••••••••';
 
 	public function __construct(
 		private IInitialState $initialState,
