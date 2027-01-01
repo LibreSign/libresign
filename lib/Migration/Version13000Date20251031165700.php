@@ -313,7 +313,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 
 	private function persistData(IQueryBuilder $query, string $filename): void {
 		$cursor = $query->executeQuery();
-		$row = $cursor->fetch();
+		$row = $cursor->fetchAssociative();
 		if ($row) {
 			$folder = $this->appData->getFolder('/');
 			$file = $folder->newFile($filename);
@@ -322,7 +322,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 
 			fputcsv($handle, array_keys($row));
 			fputcsv($handle, $row);
-			while ($row = $cursor->fetch()) {
+			while ($row = $cursor->fetchAssociative()) {
 				fputcsv($handle, $row);
 			}
 			fclose($handle);

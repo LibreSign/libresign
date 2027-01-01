@@ -54,7 +54,7 @@ class FileTypeMapper extends QBMapper {
 				// TRANSLATORS Description of the LibreSign file type used for identity documents that signers upload for approval before signing.
 				'description' => $this->l->t('Identification Document'),
 			];
-			while ($row = $cursor->fetch()) {
+			while ($row = $cursor->fetchAssociative()) {
 				$this->types[$row['type']] = $this->mapRowToEntity($row);
 			}
 		}

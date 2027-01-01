@@ -94,7 +94,7 @@ class BeforeNodeDeletedListener implements IEventListener {
 		$deletedUserElements = false;
 		$deletedFileElements = [];
 
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			if (!empty($row['user_element_id']) && !$deletedUserElements) {
 				$deletedUserElements = true;
 				$this->deleteUserElement($nodeId);
@@ -125,7 +125,7 @@ class BeforeNodeDeletedListener implements IEventListener {
 			->from('libresign_file')
 			->where($qb->expr()->eq('signed_node_id', $qb->createNamedParameter($nodeId, IQueryBuilder::PARAM_INT)));
 
-		$files = $qb->executeQuery()->fetchAll();
+		$files = $qb->executeQuery()->fetchAllAssociative();
 
 		foreach ($files as $file) {
 			$fileId = (int)$file['id'];
@@ -205,7 +205,7 @@ class BeforeNodeDeletedListener implements IEventListener {
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
 		$cursor = $qb->executeQuery();
 
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			$delete = $this->db->getQueryBuilder();
 			$delete->delete('libresign_identify_method')
 				->where($delete->expr()->eq('sign_request_id', $delete->createNamedParameter($row['id'], IQueryBuilder::PARAM_INT)))

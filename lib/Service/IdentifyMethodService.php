@@ -517,8 +517,8 @@ class IdentifyMethodService {
 			}
 		}
 
-		if ($signatureMethodEnabled === '' && $signatureMethods !== []) {
-			$signatureMethodEnabled = (string)array_key_first($signatureMethods);
+		if ($signatureMethodEnabled === '') {
+			$signatureMethodEnabled = (string)(array_key_first($signatureMethods) ?? '');
 		}
 
 		$requirement = IdentifyMethodRequirement::tryFrom((string)($settings['requirement'] ?? ''));

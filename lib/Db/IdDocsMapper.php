@@ -125,7 +125,7 @@ class IdDocsMapper extends QBMapper {
 
 		$rows = [];
 		$result = $qb->executeQuery();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$rows[] = [
 				'id_doc_id' => (int)$row['id'],
 				'file_id' => (int)$row['file_id'],
@@ -503,7 +503,7 @@ class IdDocsMapper extends QBMapper {
 
 		$cursor = $qb->executeQuery();
 		$return = [];
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			/** @var File */
 			$file = $this->fileMapper->mapRowToEntity($row);
 			$return[] = $file;
@@ -528,7 +528,7 @@ class IdDocsMapper extends QBMapper {
 
 		$cursor = $qb->executeQuery();
 		$return = [];
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			/** @var File */
 			$file = $this->fileMapper->mapRowToEntity($row);
 			$return[] = $file;

@@ -93,7 +93,7 @@ class Version15000Date20251209000000 extends SimpleMigrationStep {
 		$qbSelect->select('id')
 			->from('libresign_file')
 			->where($qbSelect->expr()->eq('status', $qbSelect->createNamedParameter(1, IQueryBuilder::PARAM_INT)));
-		$fileIds = $qbSelect->executeQuery()->fetchAll(\PDO::FETCH_COLUMN);
+		$fileIds = $qbSelect->executeQuery()->fetchFirstColumn();
 
 		if (!empty($fileIds)) {
 			$qbUpdate = $this->db->getQueryBuilder();

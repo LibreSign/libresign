@@ -53,6 +53,49 @@ use OCP\Util;
 use Psr\Log\LoggerInterface;
 
 class InjectionMiddleware extends Middleware {
+	/** Statuses that a response built from an exception can have */
+	private const array EXCEPTION_STATUSES = [
+		Http::STATUS_SEE_OTHER,
+		Http::STATUS_BAD_REQUEST,
+		Http::STATUS_UNAUTHORIZED,
+		Http::STATUS_PAYMENT_REQUIRED,
+		Http::STATUS_FORBIDDEN,
+		Http::STATUS_NOT_FOUND,
+		Http::STATUS_METHOD_NOT_ALLOWED,
+		Http::STATUS_NOT_ACCEPTABLE,
+		Http::STATUS_PROXY_AUTHENTICATION_REQUIRED,
+		Http::STATUS_REQUEST_TIMEOUT,
+		Http::STATUS_CONFLICT,
+		Http::STATUS_GONE,
+		Http::STATUS_LENGTH_REQUIRED,
+		Http::STATUS_PRECONDITION_FAILED,
+		Http::STATUS_REQUEST_ENTITY_TOO_LARGE,
+		Http::STATUS_REQUEST_URI_TOO_LONG,
+		Http::STATUS_UNSUPPORTED_MEDIA_TYPE,
+		Http::STATUS_REQUEST_RANGE_NOT_SATISFIABLE,
+		Http::STATUS_EXPECTATION_FAILED,
+		Http::STATUS_IM_A_TEAPOT,
+		Http::STATUS_UNPROCESSABLE_ENTITY,
+		Http::STATUS_LOCKED,
+		Http::STATUS_FAILED_DEPENDENCY,
+		Http::STATUS_UPGRADE_REQUIRED,
+		Http::STATUS_PRECONDITION_REQUIRED,
+		Http::STATUS_TOO_MANY_REQUESTS,
+		Http::STATUS_REQUEST_HEADER_FIELDS_TOO_LARGE,
+		Http::STATUS_INTERNAL_SERVER_ERROR,
+		Http::STATUS_NOT_IMPLEMENTED,
+		Http::STATUS_BAD_GATEWAY,
+		Http::STATUS_SERVICE_UNAVAILABLE,
+		Http::STATUS_GATEWAY_TIMEOUT,
+		Http::STATUS_HTTP_VERSION_NOT_SUPPORTED,
+		Http::STATUS_VARIANT_ALSO_NEGOTIATES,
+		Http::STATUS_INSUFFICIENT_STORAGE,
+		Http::STATUS_LOOP_DETECTED,
+		Http::STATUS_BANDWIDTH_LIMIT_EXCEEDED,
+		Http::STATUS_NOT_EXTENDED,
+		Http::STATUS_NETWORK_AUTHENTICATION_REQUIRED,
+	];
+
 	private ?bool $isLoggedIn = null;
 	private ?bool $isValidationUrlPrivate = null;
 
@@ -515,14 +558,19 @@ class InjectionMiddleware extends Middleware {
 		return TemplateResponse::RENDER_AS_USER;
 	}
 
+	/**
+	 * The code of an exception is not always an HTTP status.
+	 *
+	 * @return Http::STATUS_*
+	 */
 	private function getStatusCodeFromException(\Exception $exception): int {
-		if ($exception instanceof LibresignException) {
-			return $exception->getHttpStatus();
-		}
-		if ($exception->getCode() === 0) {
-			return Http::STATUS_UNPROCESSABLE_ENTITY;
-		}
-		return (int)$exception->getCode();
+		$status = $exception instanceof LibresignException
+			? $exception->getHttpStatus()
+			: (int)$exception->getCode();
+
+		return in_array($status, self::EXCEPTION_STATUSES, true)
+			? $status
+			: Http::STATUS_UNPROCESSABLE_ENTITY;
 	}
 
 	protected function isJson(string $string): bool {

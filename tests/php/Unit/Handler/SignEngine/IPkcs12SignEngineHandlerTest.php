@@ -77,6 +77,9 @@ final class IPkcs12SignEngineHandlerTest extends \OCA\Libresign\Tests\Unit\TestC
 			['readCertificate'],
 			['setPassword'],
 			['getPassword'],
+			['setLeafExpiryOverrideInDays'],
+			['generateCertificate'],
+			['getPfxOfCurrentSigner'],
 		];
 	}
 

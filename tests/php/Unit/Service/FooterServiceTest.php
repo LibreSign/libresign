@@ -296,7 +296,7 @@ final class FooterServiceTest extends TestCase {
 		$this->footerHandler
 			->expects($this->exactly(2))
 			->method('setTemplateVar')
-			->willReturnCallback(function (string $key, $value): \OCA\Libresign\Handler\FooterHandler|\PHPUnit\Framework\MockObject\MockObject {
+			->willReturnCallback(function (string $key, string|array $value): \OCA\Libresign\Handler\FooterHandler|\PHPUnit\Framework\MockObject\MockObject {
 				if ($key === 'uuid') {
 					$this->assertMatchesRegularExpression('/^preview-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/', $value);
 				} elseif ($key === 'signers') {

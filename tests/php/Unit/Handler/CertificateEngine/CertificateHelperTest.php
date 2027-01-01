@@ -90,10 +90,6 @@ final class CertificateHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				['section' => ['subsection' => ['key1' => 'value1', 'key2' => "value2\nwith\nnewlines"]]],
 				"[section]\n[subsection]\nkey1 = value1\nkey2 = \"value2\nwith\nnewlines\"\n",
 			],
-			'duplicate key override' => [
-				['key' => 'value1', 'key' => 'value2'],
-				"key = value2\n",
-			],
 			'empty section' => [
 				['section' => []],
 				"[section]\n",

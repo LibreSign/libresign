@@ -217,7 +217,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public static function providerAfterException(): array {
 		return [
 			[
-				json_encode(['action' => 1000]), 1, LibresignException::class,
+				json_encode(['action' => 1000]), Http::STATUS_BAD_REQUEST, LibresignException::class,
 				function (self $self, $message, int $code, $actual):void {
 					/** @var JSONResponse $actual */
 					$self->assertInstanceOf(
@@ -238,7 +238,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				},
 			],
 			[
-				'a text here', 1, LibresignException::class,
+				'a text here', Http::STATUS_BAD_REQUEST, LibresignException::class,
 				function (self $self, $message, int $code, $actual):void {
 					/** @var JSONResponse $actual */
 					$self->assertInstanceOf(
@@ -259,7 +259,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				},
 			],
 			[
-				'a text here', 1, PageException::class,
+				'a text here', Http::STATUS_BAD_REQUEST, PageException::class,
 				function (self $self, $message, int $code, $actual):void {
 					/** @var TemplateResponse $actual */
 					$self->assertInstanceOf(
@@ -282,7 +282,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				},
 			],
 			[
-				json_encode(['action' => 1000]), 1, PageException::class,
+				json_encode(['action' => 1000]), Http::STATUS_BAD_REQUEST, PageException::class,
 				function (self $self, $message, int $code, $actual):void {
 					/** @var TemplateResponse $actual */
 					$self->assertInstanceOf(
@@ -306,7 +306,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				},
 			],
 			[
-				json_encode(['action' => 1000, 'redirect' => 'http://fake.url']), 1, PageException::class,
+				json_encode(['action' => 1000, 'redirect' => 'http://fake.url']), Http::STATUS_BAD_REQUEST, PageException::class,
 				function (self $self, $message, int $code, $actual):void {
 					/** @var RedirectResponse $actual */
 					$self->assertInstanceOf(
@@ -356,6 +356,32 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 
 		$this->assertInstanceOf(TemplateResponse::class, $response);
+	}
+
+	#[DataProvider('provideUnexpectedExceptionCodes')]
+	public function testAfterExceptionOnlyUsesValidHttpStatusesInErrorPages(int $code, int $expectedStatus): void {
+		$this->request
+			->method('getHeader')
+			->with('Accept')
+			->willReturn('text/html');
+
+		$response = $this->getInjectionMiddleware()->afterException(
+			$this->createStub(Controller::class),
+			'fake',
+			new \Exception('boom', $code),
+		);
+
+		$this->assertSame($expectedStatus, $response->getStatus());
+	}
+
+	public static function provideUnexpectedExceptionCodes(): array {
+		return [
+			'no code' => [0, Http::STATUS_UNPROCESSABLE_ENTITY],
+			'HTTP status' => [Http::STATUS_LOCKED, Http::STATUS_LOCKED],
+			'database error code' => [1062, Http::STATUS_UNPROCESSABLE_ENTITY],
+			'negative code' => [-1, Http::STATUS_UNPROCESSABLE_ENTITY],
+			'status that is not an error' => [Http::STATUS_OK, Http::STATUS_UNPROCESSABLE_ENTITY],
+		];
 	}
 
 	#[DataProvider('provideLibresignExceptionStatuses')]
@@ -414,6 +440,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		return [
 			'legacy, no code' => [new LibresignException('a text here'), Http::STATUS_UNPROCESSABLE_ENTITY],
 			'legacy, status as code' => [new LibresignException('a text here', Http::STATUS_NOT_FOUND), Http::STATUS_NOT_FOUND],
+			'code that is not an HTTP status' => [new LibresignException('a text here', 1), Http::STATUS_UNPROCESSABLE_ENTITY],
 			'explicit status without code' => [
 				new LibresignException('a text here', httpStatus: Http::STATUS_FORBIDDEN),
 				Http::STATUS_FORBIDDEN,

@@ -48,7 +48,7 @@ class Version11000Date20250114182030 extends SimpleMigrationStep {
 			)
 			->orderBy('lim.id');
 		$result = $qb1->executeQuery();
-		$row = $result->fetch();
+		$row = $result->fetchAssociative();
 		if (!$row) {
 			return;
 		}
@@ -59,7 +59,7 @@ class Version11000Date20250114182030 extends SimpleMigrationStep {
 		$identifyMethods[] = $row;
 		fputcsv($fp, array_keys($row));
 		fputcsv($fp, $row);
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$identifyMethods[] = $row;
 			fputcsv($fp, $row);
 			if ($row['fixed_id']) {
