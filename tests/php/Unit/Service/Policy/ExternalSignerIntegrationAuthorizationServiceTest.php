@@ -18,6 +18,7 @@ use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
+use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
 use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -27,7 +28,6 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 	private PolicyService&MockObject $policyService;
 	private ExternalSignerIntegrationAuthorizationService $service;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);
@@ -226,9 +226,10 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 	public function testIsExternalSignerEligibleAllowsExternalSigners(array $identifierKeys): void {
 		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
 		$methods = array_map(
-			fn (string $key): IdentifyMethod => $this->createIdentifyMethod($key),
+			$this->createIdentifyMethod(...),
 			$identifierKeys,
 		);
+		$this->policyService->method('resolveForUser')->willReturn(self::identifyMethodsPolicy([]));
 
 		$this->assertTrue($this->service->isExternalSignerEligible($signRequest, $methods));
 	}
@@ -250,6 +251,44 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		]];
 	}
 
+	#[DataProvider('provideEmailAccountCreationSettings')]
+	public function testIsExternalSignerEligibleFollowsEmailAccountCreation(array $identifyMethodsSettings, bool $expected): void {
+		$this->policyService
+			->method('resolveForUser')
+			->with(IdentifyMethodsPolicy::KEY, null)
+			->willReturn(self::identifyMethodsPolicy($identifyMethodsSettings));
+
+		$this->assertSame($expected, $this->service->isExternalSignerEligible(
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	/** @return iterable<string, array{0: array<array-key, mixed>, 1: bool}> */
+	public static function provideEmailAccountCreationSettings(): iterable {
+		$email = ['name' => IdentifyMethodService::IDENTIFY_EMAIL, 'enabled' => true];
+
+		yield 'enabled' => [['factors' => [$email], 'can_create_account' => true], false];
+		yield 'disabled' => [['factors' => [$email], 'can_create_account' => false], true];
+		yield 'not configured' => [[$email], true];
+	}
+
+	public function testIsExternalSignerEligibleIgnoresEmailAccountCreationForOtherMethods(): void {
+		$this->policyService
+			->method('resolveForUser')
+			->willReturn(self::identifyMethodsPolicy(['factors' => [], 'can_create_account' => true]));
+
+		$this->assertTrue($this->service->isExternalSignerEligible(
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_SMS)],
+		));
+	}
+
+	/** @param array<array-key, mixed> $settings */
+	private static function identifyMethodsPolicy(array $settings): ResolvedPolicy {
+		return (new ResolvedPolicy())->setEffectiveValue($settings);
+	}
+
 	public function testCanAccessExternalSignerAllowsWhenAllChecksPass(): void {
 		$user = $this->createUser('alice');
 		$file = $this->createFile('alice', 42);
@@ -257,14 +296,13 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		$methods = [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)];
 
 		$this->policyService
-			->expects($this->once())
 			->method('resolveForUser')
-			->with(ExternalSignerIntegrationPolicy::KEY, $user)
-			->willReturn(
-				(new ResolvedPolicy())
+			->willReturnCallback(static fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
+				ExternalSignerIntegrationPolicy::KEY => (new ResolvedPolicy())
 					->setEffectiveValue(true)
 					->setSourceScope(PolicySpec::SCOPE_GROUP),
-			);
+				IdentifyMethodsPolicy::KEY => self::identifyMethodsPolicy([]),
+			});
 
 		$this->assertTrue($this->service->canAccessExternalSigner($user, $file, $signRequest, $methods));
 	}

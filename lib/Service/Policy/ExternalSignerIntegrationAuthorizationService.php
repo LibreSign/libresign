@@ -15,6 +15,8 @@ use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
+use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
+use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicyValue;
 use OCP\IUser;
 use function in_array;
 
@@ -69,6 +71,7 @@ class ExternalSignerIntegrationAuthorizationService {
 			return false;
 		}
 
+		$isIdentifiedByEmail = false;
 		foreach ($identifyMethods as $identifyMethod) {
 			if (!$identifyMethod instanceof IdentifyMethod) {
 				return false;
@@ -77,9 +80,24 @@ class ExternalSignerIntegrationAuthorizationService {
 			if ($identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
 				return false;
 			}
+
+			$isIdentifiedByEmail = $isIdentifiedByEmail
+				|| $identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_EMAIL;
 		}
 
-		return true;
+		return !$isIdentifiedByEmail || !$this->emailSignerNeedsAccount();
+	}
+
+	/**
+	 * The signer opens the document without a session, so the rule that applies
+	 * is the one for a guest, not the one of the user who made the request.
+	 */
+	private function emailSignerNeedsAccount(): bool {
+		$resolved = $this->policyService->resolveForUser(IdentifyMethodsPolicy::KEY, null);
+
+		return IdentifyMethodsPolicyValue::resolveGlobalCanCreateAccount(
+			IdentifyMethodsPolicyValue::normalize($resolved->getEffectiveValue()),
+		) ?? false;
 	}
 
 	/**
