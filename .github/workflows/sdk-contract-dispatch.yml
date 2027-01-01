@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Notify SDK about OpenAPI changes
+
+# The TypeScript SDK consumes only openapi-full.json. When a push to main
+# changes it, tell LibreSign/sdk-typescript (its sync-contract workflow listens
+# for the `openapi-updated` repository_dispatch event) which commit to copy.
+on:
+  push:
+    branches: [main]
+    paths:
+      - openapi-full.json
+
+permissions:
+  contents: read
+
+jobs:
+  notify-sdk:
+    # Forks also run push workflows on their own main; only the official
+    # repository may notify the SDK.
+    if: github.repository == 'LibreSign/libresign'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create a token scoped to the SDK repository
+        id: sdk-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.WORKFLOW_SYNC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WORKFLOW_SYNC_APP_PRIVATE_KEY }}
+          owner: LibreSign
+          repositories: sdk-typescript
+          # repository_dispatch requires write access to the repository contents.
+          permission-contents: write
+
+      - name: Dispatch openapi-updated to the SDK
+        env:
+          GH_TOKEN: ${{ steps.sdk-token.outputs.token }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh api --method POST repos/LibreSign/sdk-typescript/dispatches \
+            -f event_type=openapi-updated \
+            -f "client_payload[ref]=${SOURCE_SHA}"
