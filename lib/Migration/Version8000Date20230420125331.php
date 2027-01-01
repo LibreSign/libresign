@@ -11,7 +11,7 @@ namespace OCA\Libresign\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -41,40 +41,40 @@ class Version8000Date20230420125331 extends SimpleMigrationStep {
 		}
 		if (!$schema->hasTable('libresign_identify_method')) {
 			$identifyMethod = $schema->createTable('libresign_identify_method');
-			$identifyMethod->addColumn('id', Types::BIGINT, [
+			$identifyMethod->addColumn('id', ColumnType::Bigint, [
 				'autoincrement' => true,
 				'notnull' => true,
 			]);
-			$identifyMethod->addColumn('file_user_id', Types::BIGINT, [
+			$identifyMethod->addColumn('file_user_id', ColumnType::Bigint, [
 				'notnull' => true,
 			]);
-			$identifyMethod->addColumn('mandatory', Types::SMALLINT, [
+			$identifyMethod->addColumn('mandatory', ColumnType::Smallint, [
 				'notnull' => true,
 				'default' => 0,
 				'length' => 1,
 			]);
-			$identifyMethod->addColumn('code', Types::STRING, [
+			$identifyMethod->addColumn('code', ColumnType::String, [
 				'notnull' => false,
 				'length' => 256,
 			]);
-			$identifyMethod->addColumn('identifier_key', Types::STRING, [
+			$identifyMethod->addColumn('identifier_key', ColumnType::String, [
 				'notnull' => true,
 				'length' => 256,
 			]);
-			$identifyMethod->addColumn('identifier_value', Types::STRING, [
+			$identifyMethod->addColumn('identifier_value', ColumnType::String, [
 				'notnull' => true,
 				'length' => 256,
 			]);
-			$identifyMethod->addColumn('attempts', Types::SMALLINT, [
+			$identifyMethod->addColumn('attempts', ColumnType::Smallint, [
 				'notnull' => true,
 				'default' => 0,
 			]);
-			$identifyMethod->addColumn('identified_at_date', Types::DATETIME, [
+			$identifyMethod->addColumn('identified_at_date', ColumnType::Datetime, [
 				'notnull' => false,
 				'length' => 20,
 				'unsigned' => true,
 			]);
-			$identifyMethod->addColumn('last_attempt_date', Types::DATETIME, [
+			$identifyMethod->addColumn('last_attempt_date', ColumnType::Datetime, [
 				'notnull' => false,
 				'length' => 20,
 				'unsigned' => true,

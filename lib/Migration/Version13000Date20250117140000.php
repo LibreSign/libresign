@@ -12,7 +12,7 @@ namespace OCA\Libresign\Migration;
 use Closure;
 use OCA\Libresign\AppInfo\Application;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\IAppConfig;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -34,55 +34,55 @@ class Version13000Date20250117140000 extends SimpleMigrationStep {
 		if (!$schema->hasTable('libresign_crl')) {
 			$table = $schema->createTable('libresign_crl');
 
-			$table->addColumn('id', Types::BIGINT, [
+			$table->addColumn('id', ColumnType::Bigint, [
 				'autoincrement' => true,
 				'unsigned' => true,
 			]);
 
-			$table->addColumn('serial_number', Types::BIGINT, [
+			$table->addColumn('serial_number', ColumnType::Bigint, [
 				'unsigned' => true,
 			]);
 
-			$table->addColumn('owner', Types::STRING, [
+			$table->addColumn('owner', ColumnType::String, [
 				'length' => 255,
 			]);
 
-			$table->addColumn('revoked_by', Types::STRING, [
+			$table->addColumn('revoked_by', ColumnType::String, [
 				'notnull' => false,
 				'length' => 255,
 			]);
 
-			$table->addColumn('reason_code', Types::SMALLINT, [
+			$table->addColumn('reason_code', ColumnType::Smallint, [
 				'notnull' => false,
 				'unsigned' => true,
 			]);
 
-			$table->addColumn('revoked_at', Types::DATETIME, [
+			$table->addColumn('revoked_at', ColumnType::Datetime, [
 				'notnull' => false,
 			]);
 
-			$table->addColumn('invalidity_date', Types::DATETIME, [
+			$table->addColumn('invalidity_date', ColumnType::Datetime, [
 				'notnull' => false,
 			]);
 
-			$table->addColumn('issued_at', Types::DATETIME, [
+			$table->addColumn('issued_at', ColumnType::Datetime, [
 			]);
 
-			$table->addColumn('valid_to', Types::DATETIME, [
+			$table->addColumn('valid_to', ColumnType::Datetime, [
 				'notnull' => false,
 			]);
 
-			$table->addColumn('status', Types::STRING, [
+			$table->addColumn('status', ColumnType::String, [
 				'length' => 32,
 				'default' => 'issued',
 			]);
 
-			$table->addColumn('crl_number', Types::BIGINT, [
+			$table->addColumn('crl_number', ColumnType::Bigint, [
 				'notnull' => false,
 				'unsigned' => true,
 			]);
 
-			$table->addColumn('comment', Types::TEXT, [
+			$table->addColumn('comment', ColumnType::Text, [
 				'notnull' => false,
 			]);
 

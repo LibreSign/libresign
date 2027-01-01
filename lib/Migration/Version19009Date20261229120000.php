@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -23,7 +23,7 @@ final class Version19009Date20261229120000 extends SimpleMigrationStep {
 		if ($table->hasColumn('code_attempt_at')) {
 			return null;
 		}
-		$table->addColumn('code_attempt_at', Types::DATETIME, [
+		$table->addColumn('code_attempt_at', ColumnType::Datetime, [
 			'notnull' => false,
 			'comment' => 'When a verification code was last tried, to limit the attempts',
 		]);

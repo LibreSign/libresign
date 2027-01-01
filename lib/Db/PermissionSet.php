@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Db;
 
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use function json_decode;
 use function json_encode;
 
@@ -41,15 +41,15 @@ class PermissionSet extends Entity {
 	protected ?\DateTime $updatedAt = null;
 
 	public function __construct() {
-		$this->addType('id', Types::INTEGER);
-		$this->addType('name', Types::STRING);
-		$this->addType('description', Types::TEXT);
-		$this->addType('scopeType', Types::STRING);
-		$this->addType('enabled', Types::SMALLINT);
-		$this->addType('priority', Types::SMALLINT);
-		$this->addType('policyJson', Types::TEXT);
-		$this->addType('createdAt', Types::DATETIME);
-		$this->addType('updatedAt', Types::DATETIME);
+		$this->addType('id', ColumnType::Integer);
+		$this->addType('name', ColumnType::String);
+		$this->addType('description', ColumnType::Text);
+		$this->addType('scopeType', ColumnType::String);
+		$this->addType('enabled', ColumnType::Smallint);
+		$this->addType('priority', ColumnType::Smallint);
+		$this->addType('policyJson', ColumnType::Text);
+		$this->addType('createdAt', ColumnType::Datetime);
+		$this->addType('updatedAt', ColumnType::Datetime);
 	}
 
 	public function isEnabled(): bool {

@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Db;
 
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method int getId()
@@ -46,17 +46,17 @@ class FileElement extends Entity {
 	protected ?int $lly = null;
 	protected ?\DateTime $createdAt = null;
 	public function __construct() {
-		$this->addType('id', Types::INTEGER);
-		$this->addType('fileId', Types::INTEGER);
-		$this->addType('signRequestId', Types::INTEGER);
-		$this->addType('type', Types::STRING);
-		$this->addType('metadata', Types::JSON);
-		$this->addType('page', Types::INTEGER);
-		$this->addType('urx', Types::INTEGER);
-		$this->addType('ury', Types::INTEGER);
-		$this->addType('llx', Types::INTEGER);
-		$this->addType('lly', Types::INTEGER);
-		$this->addType('createdAt', Types::DATETIME);
+		$this->addType('id', ColumnType::Integer);
+		$this->addType('fileId', ColumnType::Integer);
+		$this->addType('signRequestId', ColumnType::Integer);
+		$this->addType('type', ColumnType::String);
+		$this->addType('metadata', ColumnType::Json);
+		$this->addType('page', ColumnType::Integer);
+		$this->addType('urx', ColumnType::Integer);
+		$this->addType('ury', ColumnType::Integer);
+		$this->addType('llx', ColumnType::Integer);
+		$this->addType('lly', ColumnType::Integer);
+		$this->addType('createdAt', ColumnType::Datetime);
 	}
 
 	/**

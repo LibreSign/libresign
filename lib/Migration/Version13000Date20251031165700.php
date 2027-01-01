@@ -16,7 +16,7 @@ use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\IAppConfig;
@@ -73,30 +73,30 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 			if ($crlTable->hasColumn('serial_number')) {
 				$crlTable->dropColumn('serial_number');
 			}
-			$crlTable->addColumn('serial_number', Types::STRING, [
+			$crlTable->addColumn('serial_number', ColumnType::String, [
 				'length' => 64,
 			]);
 
 			if (!$crlTable->hasColumn('engine')) {
-				$crlTable->addColumn('engine', Types::STRING, [
+				$crlTable->addColumn('engine', ColumnType::String, [
 					'length' => 20,
 					'default' => $engineName,
 				]);
 			}
 			if (!$crlTable->hasColumn('instance_id')) {
-				$crlTable->addColumn('instance_id', Types::STRING, ['notnull' => false]);
+				$crlTable->addColumn('instance_id', ColumnType::String, ['notnull' => false]);
 			}
 			if (!$crlTable->hasColumn('generation')) {
-				$crlTable->addColumn('generation', Types::INTEGER, ['notnull' => false]);
+				$crlTable->addColumn('generation', ColumnType::Integer, ['notnull' => false]);
 			}
 			if (!$crlTable->hasColumn('issuer')) {
-				$crlTable->addColumn('issuer', Types::TEXT, ['notnull' => false]);
+				$crlTable->addColumn('issuer', ColumnType::Text, ['notnull' => false]);
 			}
 			if (!$crlTable->hasColumn('subject')) {
-				$crlTable->addColumn('subject', Types::TEXT, ['notnull' => false]);
+				$crlTable->addColumn('subject', ColumnType::Text, ['notnull' => false]);
 			}
 			if (!$crlTable->hasColumn('certificate_type')) {
-				$crlTable->addColumn('certificate_type', Types::STRING, [
+				$crlTable->addColumn('certificate_type', ColumnType::String, [
 					'length' => 20,
 					'default' => 'leaf',
 				]);

@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -24,7 +24,7 @@ class Version8000Date20230402103824 extends SimpleMigrationStep {
 		$schema = $schemaClosure();
 		$table = $schema->getTable('libresign_file_user');
 		if (!$table->hasColumn('identify_method')) {
-			$table->addColumn('identify_method', Types::STRING, [
+			$table->addColumn('identify_method', ColumnType::String, [
 				'notnull' => true,
 				'default' => 'account',
 				'length' => 30,

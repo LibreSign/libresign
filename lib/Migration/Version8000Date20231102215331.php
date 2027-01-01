@@ -13,7 +13,7 @@ use Closure;
 use OC\DB\Exceptions\DbalException;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -35,7 +35,7 @@ class Version8000Date20231102215331 extends SimpleMigrationStep {
 		if ($schema->hasTable('libresign_file_element')) {
 			$table = $schema->getTable('libresign_file_element');
 			if ($table->hasColumn('file_user_id') && !$table->hasColumn('sign_request_id')) {
-				$table->addColumn('sign_request_id', Types::BIGINT, [
+				$table->addColumn('sign_request_id', ColumnType::Bigint, [
 					'notnull' => false,
 					'unsigned' => true,
 				]);
@@ -44,7 +44,7 @@ class Version8000Date20231102215331 extends SimpleMigrationStep {
 		if ($schema->hasTable('libresign_identify_method')) {
 			$table = $schema->getTable('libresign_identify_method');
 			if ($table->hasColumn('file_user_id') && !$table->hasColumn('sign_request_id')) {
-				$table->addColumn('sign_request_id', Types::BIGINT, [
+				$table->addColumn('sign_request_id', ColumnType::Bigint, [
 					'notnull' => false,
 					'unsigned' => true,
 				]);
@@ -60,39 +60,39 @@ class Version8000Date20231102215331 extends SimpleMigrationStep {
 		if (!$schema->hasTable('libresign_sign_request')) {
 			$table = $schema->createTable('libresign_sign_request');
 
-			$table->addColumn('id', Types::BIGINT, [
+			$table->addColumn('id', ColumnType::Bigint, [
 				'autoincrement' => true,
 				'notnull' => true,
 			]);
-			$table->addColumn('file_id', Types::BIGINT, [
+			$table->addColumn('file_id', ColumnType::Bigint, [
 				'notnull' => false,
 				'length' => 11,
 				'unsigned' => true,
 			]);
-			$table->addColumn('uuid', Types::STRING, [
+			$table->addColumn('uuid', ColumnType::String, [
 				'notnull' => true,
 				'length' => 36,
 				'default' => '',
 			]);
-			$table->addColumn('display_name', Types::STRING, [
+			$table->addColumn('display_name', ColumnType::String, [
 				'notnull' => true,
 				'length' => 255,
 				'default' => '',
 			]);
-			$table->addColumn('description', Types::TEXT, [
+			$table->addColumn('description', ColumnType::Text, [
 				'notnull' => false,
 			]);
-			$table->addColumn('created_at', Types::BIGINT, [
+			$table->addColumn('created_at', ColumnType::Bigint, [
 				'notnull' => true,
 				'length' => 20,
 				'unsigned' => true,
 			]);
-			$table->addColumn('signed', Types::BIGINT, [
+			$table->addColumn('signed', ColumnType::Bigint, [
 				'notnull' => false,
 				'length' => 20,
 				'unsigned' => true,
 			]);
-			$table->addColumn('metadata', Types::JSON, [
+			$table->addColumn('metadata', ColumnType::Json, [
 				'notnull' => false,
 			]);
 

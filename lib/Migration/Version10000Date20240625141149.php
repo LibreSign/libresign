@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -27,7 +27,7 @@ class Version10000Date20240625141149 extends SimpleMigrationStep {
 		$tableIdentifyMethod = $schema->getTable('libresign_identify_method');
 		if (!$tableIdentifyMethod->hasColumn('metadata')) {
 			$changed = true;
-			$tableIdentifyMethod->addColumn('metadata', Types::JSON, [
+			$tableIdentifyMethod->addColumn('metadata', ColumnType::Json, [
 				'notnull' => false,
 			]);
 		}
@@ -35,7 +35,7 @@ class Version10000Date20240625141149 extends SimpleMigrationStep {
 		$tableUserElement = $schema->getTable('libresign_user_element');
 		if (!$tableUserElement->hasColumn('metadata')) {
 			$changed = true;
-			$tableUserElement->addColumn('metadata', Types::JSON, [
+			$tableUserElement->addColumn('metadata', ColumnType::Json, [
 				'notnull' => false,
 			]);
 		}

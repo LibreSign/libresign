@@ -12,7 +12,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\NodeType;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setId(int $id)
@@ -68,21 +68,21 @@ class File extends Entity {
 	public const MODIFICATION_VIOLATION = 3;
 
 	public function __construct() {
-		$this->addType('id', Types::INTEGER);
-		$this->addType('nodeId', Types::INTEGER);
-		$this->addType('signedNodeId', Types::INTEGER);
-		$this->addType('signedHash', Types::STRING);
-		$this->addType('userId', Types::STRING);
-		$this->addType('uuid', Types::STRING);
-		$this->addType('createdAt', Types::DATETIME);
-		$this->addType('name', Types::STRING);
-		$this->addType('status', Types::INTEGER);
-		$this->addType('metadata', Types::JSON);
-		$this->addType('modificationStatus', Types::SMALLINT);
-		$this->addType('signatureFlow', Types::SMALLINT);
-		$this->addType('docmdpLevel', Types::SMALLINT);
-		$this->addType('nodeType', Types::STRING);
-		$this->addType('parentFileId', Types::INTEGER);
+		$this->addType('id', ColumnType::Integer);
+		$this->addType('nodeId', ColumnType::Integer);
+		$this->addType('signedNodeId', ColumnType::Integer);
+		$this->addType('signedHash', ColumnType::String);
+		$this->addType('userId', ColumnType::String);
+		$this->addType('uuid', ColumnType::String);
+		$this->addType('createdAt', ColumnType::Datetime);
+		$this->addType('name', ColumnType::String);
+		$this->addType('status', ColumnType::Integer);
+		$this->addType('metadata', ColumnType::Json);
+		$this->addType('modificationStatus', ColumnType::Smallint);
+		$this->addType('signatureFlow', ColumnType::Smallint);
+		$this->addType('docmdpLevel', ColumnType::Smallint);
+		$this->addType('nodeType', ColumnType::String);
+		$this->addType('parentFileId', ColumnType::Integer);
 	}
 
 	public function isDeletedAccount(): bool {

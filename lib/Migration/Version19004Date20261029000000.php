@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -27,7 +27,7 @@ final class Version19004Date20261029000000 extends SimpleMigrationStep {
 		if ($table->hasColumn('attempt_count')) {
 			return null;
 		}
-		$table->addColumn('attempt_count', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+		$table->addColumn('attempt_count', ColumnType::Integer, ['notnull' => true, 'default' => 0]);
 		return $schema;
 	}
 }
