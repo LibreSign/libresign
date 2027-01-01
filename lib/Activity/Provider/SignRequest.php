@@ -81,7 +81,7 @@ class SignRequest implements IProvider {
 		return $event;
 	}
 
-	private function getParsedSubject(\OCP\IL10N $l, string $subject) {
+	private function getParsedSubject(\OCP\IL10N $l, string $subject): ?string {
 		if ($subject === 'new_sign_request') {
 			// TRANSLATORS Activity message shown to a signer. {from} is the requester name and {file} is the document filename.
 			return $l->t('{from} requested your signature on {file}');
