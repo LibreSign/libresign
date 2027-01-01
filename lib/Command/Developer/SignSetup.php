@@ -19,6 +19,7 @@ use OCA\Libresign\Vendor\phpseclib4\File\X509;
 use OCP\IConfig;
 use SodiumException;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -53,27 +54,27 @@ class SignSetup extends Base {
 		if (is_null($privateKeyPath) || is_null($keyBundlePath)) {
 			$output->writeln('This command requires --privateKey and --certificate.');
 			$output->writeln('Example: ./occ libresign:developer:sign-setup --privateKey="/libresign/private/myapp.key" --certificate="/libresign/public/mycert.crt"');
-			return 1;
+			return Command::FAILURE;
 		}
 		try {
 			$privateKey = $this->fileGetContents((string)$privateKeyPath);
 			$keyBundle = $this->fileGetContents((string)$keyBundlePath);
 		} catch (\Throwable $th) {
 			$output->writeln('<error>' . $th->getMessage() . '</error>');
-			return 1;
+			return Command::FAILURE;
 		}
 
 		try {
 			$rsa = RSA::loadPrivateKey($privateKey);
 		} catch (NoKeyLoadedException) {
 			$output->writeln('Invalid private key');
-			return 1;
+			return Command::FAILURE;
 		}
 		try {
 			$x509 = X509::load($keyBundle);
 		} catch (UnexpectedValueException|SodiumException) {
 			$output->writeln('Invalid certificate');
-			return 1;
+			return Command::FAILURE;
 		}
 		try {
 			$this->signSetupService->setCertificate($x509);
@@ -99,9 +100,9 @@ class SignSetup extends Base {
 			$output->writeln('Successfully signed');
 		} catch (\Exception $e) {
 			$output->writeln('Error: ' . $e->getMessage());
-			return 1;
+			return Command::FAILURE;
 		}
-		return 0;
+		return Command::SUCCESS;
 	}
 
 	/**

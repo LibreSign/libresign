@@ -12,6 +12,7 @@ use OC\Core\Command\Base;
 use OCA\Libresign\Service\SetupCheck\ConfigureCheckResult;
 use OCA\Libresign\Service\SetupCheckResultService;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Helper\TableCell;
 use Symfony\Component\Console\Helper\TableCellStyle;
@@ -89,7 +90,7 @@ class Check extends Base {
 				->render();
 		}
 
-		return 0;
+		return Command::SUCCESS;
 	}
 
 	private function getStatusColor(string $status): string {

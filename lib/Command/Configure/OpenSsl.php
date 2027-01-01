@@ -11,6 +11,7 @@ namespace OCA\Libresign\Command\Configure;
 use InvalidArgumentException;
 use OCA\Libresign\Command\Base;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -90,6 +91,6 @@ class OpenSsl extends Base {
 			'openssl',
 			$names,
 		);
-		return 0;
+		return Command::SUCCESS;
 	}
 }
