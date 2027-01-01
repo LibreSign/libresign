@@ -54,7 +54,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$folder = $this->createMock(Folder::class);
 		$file = $this->createMock(File::class);
 		$file->method('getContent')->willReturn('alice-pfx');
-		$folder->method('get')->with('signature.pfx')->willReturn($file);
+		$folder->expects($this->atLeastOnce())->method('get')->with('signature.pfx')->willReturn($file);
 
 		$this->folderService->method('getUserId')->willReturn('original-user');
 		$this->folderService->method('getFolder')->willReturn($folder);
@@ -74,7 +74,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$folder = $this->createMock(Folder::class);
 		$file = $this->createMock(File::class);
 		$file->method('getContent')->willThrowException(new GenericFileException());
-		$folder->method('get')->with('signature.pfx')->willReturn($file);
+		$folder->expects($this->atLeastOnce())->method('get')->with('signature.pfx')->willReturn($file);
 
 		$this->folderService->method('getUserId')->willReturn('original-user');
 		$this->folderService->method('getFolder')->willReturn($folder);
@@ -90,12 +90,12 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$aliceFolder = $this->createMock(Folder::class);
 		$aliceFile = $this->createMock(File::class);
 		$aliceFile->method('getContent')->willReturn('alice-pfx');
-		$aliceFolder->method('get')->with('signature.pfx')->willReturn($aliceFile);
+		$aliceFolder->expects($this->atLeastOnce())->method('get')->with('signature.pfx')->willReturn($aliceFile);
 
 		$bobFolder = $this->createMock(Folder::class);
 		$bobFile = $this->createMock(File::class);
 		$bobFile->method('getContent')->willReturn('bob-pfx');
-		$bobFolder->method('get')->with('signature.pfx')->willReturn($bobFile);
+		$bobFolder->expects($this->atLeastOnce())->method('get')->with('signature.pfx')->willReturn($bobFile);
 
 		$this->folderService
 			->method('getFolder')

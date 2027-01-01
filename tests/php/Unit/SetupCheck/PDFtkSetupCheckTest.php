@@ -99,7 +99,7 @@ final class PDFtkSetupCheckTest extends TestCase {
 	}
 
 	public function testRunNoPdftkPath(): void {
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn('');
 
@@ -113,12 +113,12 @@ final class PDFtkSetupCheckTest extends TestCase {
 
 	public function testRunWithVerifyError(): void {
 		$pdftkPath = '/fake/pdftk.jar';
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
 		$debugEnabled = false;
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn($debugEnabled);
 
@@ -139,11 +139,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 
 	public function testRunFileNotExists(): void {
 		$pdftkPath = '/fake/pdftk.jar';
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 
@@ -162,11 +162,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 
 	public function testRunJavaMissing(): void {
 		$pdftkPath = '/fake/pdftk.jar';
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 
@@ -187,11 +187,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 	public function testRunJavaPathExistsButFileNotExists(): void {
 		$pdftkPath = '/fake/pdftk.jar';
 		$javaPath = '/fake/java';
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 
@@ -213,11 +213,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 	public function testRunExecFailure(): void {
 		$pdftkPath = '/fake/pdftk.jar';
 		$javaPath = '/fake/java';
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 
@@ -245,11 +245,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 	public function testRunInvalidBinary(): void {
 		$pdftkPath = '/fake/pdftk.jar';
 		$javaPath = '/fake/java';
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 
@@ -278,11 +278,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 		$pdftkPath = '/fake/pdftk.jar';
 		$javaPath = '/fake/java';
 		$wrongVersion = '2.0.0';
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 
@@ -312,11 +312,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 		$javaPath = '/fake/java';
 		$expectedVersion = InstallService::PDFTK_VERSION;
 
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 
@@ -347,16 +347,16 @@ final class PDFtkSetupCheckTest extends TestCase {
 		$javaPath = '/fake/java';
 		$expectedVersion = InstallService::PDFTK_VERSION;
 
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(true);
 
 		$verifyResult = ['SIGNATURE_DATA_NOT_FOUND' => true];
-		$this->signSetupService->method('verify')
+		$this->signSetupService->expects($this->atLeastOnce())->method('verify')
 			->with(php_uname('m'), 'pdftk', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
@@ -381,11 +381,11 @@ final class PDFtkSetupCheckTest extends TestCase {
 		$pdftkPath = '/fake/pdftk.jar';
 		$javaPath = '/fake/java';
 
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'pdftk_path')
 			->willReturn($pdftkPath);
 
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 

@@ -100,7 +100,7 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$folder = $this->createMock(\OCP\Files\Folder::class);
 		$file = $this->createMock(\OCP\Files\File::class);
 		$file->method('getContent')->willReturn('persistent-user-certificate');
-		$folder->method('get')->with('signature.pfx')->willReturn($file);
+		$folder->expects($this->atLeastOnce())->method('get')->with('signature.pfx')->willReturn($file);
 		$this->folderService->method('getFolder')->willReturn($folder);
 
 		$password = $this->getClass();

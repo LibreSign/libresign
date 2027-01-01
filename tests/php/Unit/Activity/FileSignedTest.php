@@ -44,7 +44,7 @@ final class FileSignedTest extends TestCase {
 	public function testCanChangeNotificationSuccess(): void {
 		$userMock = $this->createMock(IUser::class);
 		$this->userSessionMock->method('getUser')->willReturn($userMock);
-		$this->signingRequestValidatorMock->method('canRequestSign')->with($userMock);
+		$this->signingRequestValidatorMock->expects($this->atLeastOnce())->method('canRequestSign')->with($userMock);
 
 		$this->assertTrue($this->getClass()->canChangeNotification());
 	}
@@ -61,7 +61,7 @@ final class FileSignedTest extends TestCase {
 	public function testCanChangeMailSuccess(): void {
 		$userMock = $this->createMock(IUser::class);
 		$this->userSessionMock->method('getUser')->willReturn($userMock);
-		$this->signingRequestValidatorMock->method('canRequestSign')->with($userMock);
+		$this->signingRequestValidatorMock->expects($this->atLeastOnce())->method('canRequestSign')->with($userMock);
 
 		$this->assertTrue($this->getClass()->canChangeMail());
 	}

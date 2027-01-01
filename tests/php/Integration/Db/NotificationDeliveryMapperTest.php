@@ -273,8 +273,8 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		$table->expects($this->once())->method('addColumn')
 			->with('attempt_count', ColumnType::Integer, ['notnull' => true, 'default' => 0]);
 		$schema = $this->createMock(ISchemaWrapper::class);
-		$schema->method('hasTable')->with('libresign_notification_delivery')->willReturn(true);
-		$schema->method('getTable')->with('libresign_notification_delivery')->willReturn($table);
+		$schema->expects($this->atLeastOnce())->method('hasTable')->with('libresign_notification_delivery')->willReturn(true);
+		$schema->expects($this->atLeastOnce())->method('getTable')->with('libresign_notification_delivery')->willReturn($table);
 		$migration = new Version19004Date20261029000000();
 		$schemaClosure = static fn () => $schema;
 		$output = $this->createStub(IOutput::class);

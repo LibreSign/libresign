@@ -56,7 +56,7 @@ final class SigningMetadataProviderTest extends TestCase {
 		$signRequest = new SignRequest();
 		$device = $this->createMock(SignerGeolocationMetadataValidator::class);
 		$device->method('normalize')->willReturn(['status' => 'collected']);
-		$device->method('validateSubmission')->with($signRequest)->willThrowException(new \RuntimeException('Geolocation required'));
+		$device->expects($this->atLeastOnce())->method('validateSubmission')->with($signRequest)->willThrowException(new \RuntimeException('Geolocation required'));
 		$ip = $this->createMock(SignerIpGeolocationPolicyService::class);
 		$ip->expects(self::never())->method('collectMetadata');
 		$provider = new SigningMetadataProvider(

@@ -122,7 +122,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$unreadableNode->method('isReadable')->willReturn(false);
 		$readableNode->method('isReadable')->willReturn(true);
 
-		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$this->root->expects($this->atLeastOnce())->method('getUserFolder')->with('alice')->willReturn($userFolder);
 		$userFolder
 			->expects($this->once())
 			->method('getById')
@@ -137,8 +137,8 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$unreadableNode = $this->createMock(\OCP\Files\Node::class);
 		$unreadableNode->method('isReadable')->willReturn(false);
 
-		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
-		$userFolder->method('getById')->with(42)->willReturn([$unreadableNode]);
+		$this->root->expects($this->atLeastOnce())->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$userFolder->expects($this->atLeastOnce())->method('getById')->with(42)->willReturn([$unreadableNode]);
 
 		$this->assertNull($this->getInstance()->getReadableNodeById('alice', 42));
 	}
@@ -149,8 +149,8 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$creatableFolder = $this->createMock(Folder::class);
 		$readOnlyFolder->method('isCreatable')->willReturn(false);
 		$creatableFolder->method('isCreatable')->willReturn(true);
-		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
-		$userFolder->method('getById')->with(42)->willReturn([$readOnlyFolder, $creatableFolder]);
+		$this->root->expects($this->atLeastOnce())->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$userFolder->expects($this->atLeastOnce())->method('getById')->with(42)->willReturn([$readOnlyFolder, $creatableFolder]);
 
 		$this->assertSame($creatableFolder, $this->getInstance()->getCreatableFolderById('alice', 42));
 	}
@@ -160,15 +160,15 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = $this->createStub(\OCP\Files\File::class);
 		$folder = $this->createMock(Folder::class);
 		$folder->method('isCreatable')->willReturn(false);
-		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
-		$userFolder->method('getById')->with(42)->willReturn([$file, $folder]);
+		$this->root->expects($this->atLeastOnce())->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$userFolder->expects($this->atLeastOnce())->method('getById')->with(42)->willReturn([$file, $folder]);
 
 		$this->assertNull($this->getInstance()->getCreatableFolderById('alice', 42));
 	}
 
 	public function testReadLookupDoesNotForceFilesystemSetup(): void {
 		$userFolder = $this->createMock(IUserFolder::class);
-		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$this->root->expects($this->atLeastOnce())->method('getUserFolder')->with('alice')->willReturn($userFolder);
 		$userFolder->method('getById')->willReturn([]);
 		$this->setupManager->expects($this->never())->method('setupForUser');
 
@@ -177,14 +177,14 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testWriteDoesNotReinitializePreparedUserFilesystem(): void {
 		$user = $this->createMock(IUser::class);
-		$this->userManager->method('get')->with('alice')->willReturn($user);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('alice')->willReturn($user);
 		$this->setupManager->expects($this->once())->method('isSetupComplete')->with($user)->willReturn(true);
 		$this->setupManager->expects($this->never())->method('tearDown');
 		$this->setupManager->expects($this->never())->method('setupForUser');
 
 		$userFolder = $this->createMock(IUserFolder::class);
 		$userFolder->method('isUpdateable')->willReturn(true);
-		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$this->root->expects($this->atLeastOnce())->method('getUserFolder')->with('alice')->willReturn($userFolder);
 		$this->groupManager->method('isInGroup')->willReturn(false);
 
 		$this->invokePrivate($this->getInstance('alice'), 'getContainerFolder');
@@ -192,14 +192,14 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testWritePreparesUserFilesystemWhenSetupIsIncomplete(): void {
 		$user = $this->createMock(IUser::class);
-		$this->userManager->method('get')->with('alice')->willReturn($user);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('alice')->willReturn($user);
 		$this->setupManager->expects($this->once())->method('isSetupComplete')->with($user)->willReturn(false);
 		$this->setupManager->expects($this->once())->method('tearDown');
 		$this->setupManager->expects($this->once())->method('setupForUser')->with($user);
 
 		$userFolder = $this->createMock(IUserFolder::class);
 		$userFolder->method('isUpdateable')->willReturn(true);
-		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$this->root->expects($this->atLeastOnce())->method('getUserFolder')->with('alice')->willReturn($userFolder);
 		$this->groupManager->method('isInGroup')->willReturn(false);
 
 		$this->invokePrivate($this->getInstance('alice'), 'getContainerFolder');
@@ -221,7 +221,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testGuestSignatureStorageDoesNotUseOrChangeTheDocumentOwnerContext(): void {
 		$container = $this->createMock(Folder::class);
 		$expected = $this->createStub(Folder::class);
-		$container->method('getOrCreateFolder')->with('unauthenticated')->willReturn($expected);
+		$container->expects($this->atLeastOnce())->method('getOrCreateFolder')->with('unauthenticated')->willReturn($expected);
 		$fakeFolder = new FakeFolder();
 		$fakeFolder->folder = $container;
 		$appData = $this->createMock(IAppData::class);
@@ -583,7 +583,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$mockUserFolder = $this->createMock(Folder::class);
 		$readOnlyFolder = $this->createMock(Folder::class);
 		$readOnlyFolder->method('isCreatable')->willReturn(false);
-		$mockUserFolder->method('getById')->with($envelopeFolderId)->willReturn([$readOnlyFolder]);
+		$mockUserFolder->expects($this->atLeastOnce())->method('getById')->with($envelopeFolderId)->willReturn([$readOnlyFolder]);
 
 		$this->appConfig->method('getUserValue')->willReturn('/LibreSign');
 		$this->groupManager->method('isInGroup')->willReturn(false);
@@ -718,7 +718,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$existingFile = $this->createStub(\OCP\Files\File::class);
 		$existingFolder->method('getDirectoryListing')->willReturn([$existingFile]);
 
-		$mockUserFolder->method('get')
+		$mockUserFolder->expects($this->atLeastOnce())->method('get')
 			->with('NotEmpty')
 			->willReturn($existingFolder);
 

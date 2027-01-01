@@ -69,7 +69,7 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 
 	public function testARequestCannotChooseItsOwnMaximumValidity(): void {
 		$file = new File();
-		$this->policyService->method('resolveForUser')
+		$this->policyService->expects($this->atLeastOnce())->method('resolveForUser')
 			->with(self::KEY, null, [self::KEY => 999999])
 			->willReturn($this->resolved(3600, 'system', canUseAsRequestOverride: false));
 
@@ -136,7 +136,7 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 	public function testLegacyRequestAcceptsOnlyTheRequestersCurrentSettingWithoutStoringIt(int $sentAgain, bool $refused): void {
 		$file = $this->file(FileStatus::ABLE_TO_SIGN, stored: 0);
 		$file->setMetadata([]);
-		$this->policyService->method('resolveForUserId')
+		$this->policyService->expects($this->atLeastOnce())->method('resolveForUserId')
 			->with(self::KEY, 'requester')
 			->willReturn($this->resolved(3600, 'group'));
 		$this->fileService->expects($this->never())->method('update');

@@ -240,7 +240,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$delivery = new NotificationDelivery();
 		$delivery->setId(31);
 		$this->deliveries->method('register')->willReturn($delivery);
-		$this->deliveries->method('claim')->with(31)->willReturn(false);
+		$this->deliveries->expects($this->atLeastOnce())->method('claim')->with(31)->willReturn(false);
 		$this->attempts->expects($this->never())->method('begin');
 
 		$this->assertFalse($this->send(

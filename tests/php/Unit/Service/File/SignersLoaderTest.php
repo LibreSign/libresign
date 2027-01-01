@@ -113,7 +113,7 @@ final class SignersLoaderTest extends TestCase {
 			'phoneNumber' => '',
 		];
 
-		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn([$signRequest]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(10)->willReturn([$signRequest]);
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
 		$this->identifyMethodService->method('setIsRequest')->willReturnSelf();
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
@@ -180,7 +180,7 @@ final class SignersLoaderTest extends TestCase {
 			'phoneNumber' => '',
 		];
 
-		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn([$routeSigner, $otherSigner]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(10)->willReturn([$routeSigner, $otherSigner]);
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
 		$this->identifyMethodService->method('setIsRequest')->willReturnSelf();
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
@@ -242,7 +242,7 @@ final class SignersLoaderTest extends TestCase {
 			'phoneNumber' => '',
 		];
 
-		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn([$signRequest]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(10)->willReturn([$signRequest]);
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
 		$this->identifyMethodService->method('setIsRequest')->willReturnSelf();
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
@@ -308,7 +308,7 @@ final class SignersLoaderTest extends TestCase {
 			'phoneNumber' => '',
 		];
 
-		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn($signRequests);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(10)->willReturn($signRequests);
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('status-text');
 		$this->identifyMethodService->method('setIsRequest')->willReturnSelf();
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestIds')->willReturn($identifyMethods);
@@ -720,7 +720,7 @@ final class SignersLoaderTest extends TestCase {
 
 		$user = $this->createMock(\OCP\IUser::class);
 		$user->method('getDisplayName')->willReturn('Admin Display');
-		$this->userManager->method('get')->with('admin')->willReturn($user);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('admin')->willReturn($user);
 
 		$fileData = new \stdClass();
 		$certData = [

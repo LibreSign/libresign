@@ -308,7 +308,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->mockRequest();
 		$this->mockStrategy(MailSenderStrategyPolicy::STRATEGY_REQUESTER);
 		$this->mailProviderManager->method('has')->willReturn(true);
-		$this->userManager->method('get')->with('requester')->willReturn(null);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('requester')->willReturn(null);
 		$this->mailProviderManager->expects($this->never())
 			->method('findServiceByAddress');
 		$this->logger->expects($this->once())

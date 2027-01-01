@@ -95,7 +95,7 @@ final class StatusServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		if ($signerStatus !== null && $currentStatus instanceof SignRequestStatus) {
 			$desired = SignRequestStatus::from($signerStatus);
-			$this->sequentialSigningService
+			$this->sequentialSigningService->expects($this->atLeastOnce())
 				->method('isStatusUpgrade')
 				->with($currentStatus, $desired)
 				->willReturn($expected !== $currentStatus);

@@ -47,7 +47,7 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('admin-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('admin-user')
 			->willReturn(true);
 
@@ -60,11 +60,11 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('subadmin-user')
 			->willReturn(false);
 
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(true);
 
@@ -77,11 +77,11 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('regular-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('regular-user')
 			->willReturn(false);
 
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(false);
 
@@ -100,7 +100,7 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('instance-admin');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('instance-admin')
 			->willReturn(true);
 
@@ -116,10 +116,10 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('subadmin-user')
 			->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(true);
 
@@ -128,7 +128,7 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$legalGroup = $this->createMock(IGroup::class);
 		$legalGroup->method('getGID')->willReturn('legal');
 
-		$this->subAdmin->method('getSubAdminsGroups')
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')
 			->with($user)
 			->willReturn([$financeGroup, $legalGroup]);
 
@@ -147,10 +147,10 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('subadmin-user')
 			->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(true);
 
@@ -163,7 +163,7 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$legal = $this->createMock(IGroup::class);
 		$legal->method('getGID')->willReturn('legal');
 
-		$this->subAdmin->method('getSubAdminsGroups')
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')
 			->with($user)
 			->willReturn([$financeWithWhitespace, $emptyGroup, $finance, $legal]);
 
@@ -181,10 +181,10 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('regular-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('regular-user')
 			->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(false);
 		$this->subAdmin->expects($this->never())
@@ -199,10 +199,10 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('subadmin-user')
 			->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(true);
 
@@ -211,7 +211,7 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$company = $this->createMock(IGroup::class);
 		$company->method('getGID')->willReturn('company');
 
-		$this->subAdmin->method('getSubAdminsGroups')
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')
 			->with($user)
 			->willReturn([$board, $company]);
 
@@ -230,10 +230,10 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('subadmin-user')
 			->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(true);
 
@@ -242,7 +242,7 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$company = $this->createMock(IGroup::class);
 		$company->method('getGID')->willReturn('company');
 
-		$this->subAdmin->method('getSubAdminsGroups')
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')
 			->with($user)
 			->willReturn([$board, $company]);
 
@@ -265,10 +265,10 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin-user');
 
-		$this->groupManager->method('isAdmin')
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')
 			->with('subadmin-user')
 			->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')
 			->with($user)
 			->willReturn(true);
 
@@ -277,7 +277,7 @@ final class PolicyAuthorizationServiceTest extends TestCase {
 		$company = $this->createMock(IGroup::class);
 		$company->method('getGID')->willReturn('company');
 
-		$this->subAdmin->method('getSubAdminsGroups')
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')
 			->with($user)
 			->willReturn([$board, $company]);
 

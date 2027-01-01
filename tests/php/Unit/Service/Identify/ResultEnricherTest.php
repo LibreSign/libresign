@@ -211,7 +211,7 @@ final class ResultEnricherTest extends TestCase {
 			$user->method('getUID')
 				->willReturn('john');
 
-			$this->userManager->method('get')
+			$this->userManager->expects($this->atLeastOnce())->method('get')
 				->with('john')
 				->willReturn($user);
 		}
@@ -266,7 +266,7 @@ final class ResultEnricherTest extends TestCase {
 		$user->method('getUID')
 			->willReturn('john');
 
-		$this->userManager->method('get')
+		$this->userManager->expects($this->atLeastOnce())->method('get')
 			->with('john')
 			->willReturn($user);
 
@@ -283,7 +283,7 @@ final class ResultEnricherTest extends TestCase {
 	}
 
 	public function testAddEmailNotificationPreferenceWhenUserNotFound(): void {
-		$this->userManager->method('get')
+		$this->userManager->expects($this->atLeastOnce())->method('get')
 			->with('john')
 			->willReturn(null);
 
@@ -301,7 +301,7 @@ final class ResultEnricherTest extends TestCase {
 		$user->method('getEMailAddress')
 			->willReturn(null);
 
-		$this->userManager->method('get')
+		$this->userManager->expects($this->atLeastOnce())->method('get')
 			->with('john')
 			->willReturn($user);
 

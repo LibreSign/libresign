@@ -318,7 +318,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$file = $this->createMock(\OCP\Files\File::class);
 
 		$file->method('getContent')->willReturn('test cert');
-		$folder->method('get')->with('signature.pfx')->willReturn($file);
+		$folder->expects($this->atLeastOnce())->method('get')->with('signature.pfx')->willReturn($file);
 		$this->folderService->method('getFolder')->willReturn($folder);
 
 		$handler = $this->getHandler();

@@ -64,7 +64,7 @@ final class AccountServiceCreateToSignTest extends \OCA\Libresign\Tests\Unit\Tes
 			->with(1)
 			->willReturn([]);
 
-		$appConfig
+		$appConfig->expects($this->atLeastOnce())
 			->method('getValueString')
 			->with('core', 'newUser.sendEmail', 'yes')
 			->willReturn('yes');

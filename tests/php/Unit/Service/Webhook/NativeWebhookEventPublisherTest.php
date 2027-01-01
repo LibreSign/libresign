@@ -105,7 +105,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$child->setParentFileId(13);
 		$root = self::file(13, 'root-uuid', FileStatus::PARTIAL_SIGNED);
 		$root->setNodeType('envelope');
-		$this->files->method('getById')->with(13)->willReturn($root);
+		$this->files->expects($this->atLeastOnce())->method('getById')->with(13)->willReturn($root);
 		$this->dispatcher->expects($this->once())->method('dispatchTyped')
 			->with($this->callback(static function (Event $event): bool {
 				if (!$event instanceof SignerSignedWebhookEvent) {
@@ -125,7 +125,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$root->setNodeType('envelope');
 		$child = self::file(25, 'child-uuid', FileStatus::CANCELED);
 		$child->setParentFileId(13);
-		$this->files->method('getById')->with(13)->willReturn($root);
+		$this->files->expects($this->atLeastOnce())->method('getById')->with(13)->willReturn($root);
 		$published = [];
 		$this->dispatcher->method('dispatchTyped')->willReturnCallback(
 			static function (Event $event) use (&$published): void {
@@ -149,7 +149,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 	public function testMissingEnvelopeDoesNotPublishARejectionOrTransitions(): void {
 		$child = self::file(25, 'child-uuid', FileStatus::CANCELED);
 		$child->setParentFileId(13);
-		$this->files->method('getById')->with(13)->willThrowException(new DoesNotExistException('PRIVATE_MESSAGE'));
+		$this->files->expects($this->atLeastOnce())->method('getById')->with(13)->willThrowException(new DoesNotExistException('PRIVATE_MESSAGE'));
 		$this->dispatcher->expects($this->never())->method('dispatchTyped');
 		$this->logger->expects($this->once())->method('error')
 			->with('Native webhook publication failed after commit', $this->callback(
@@ -166,7 +166,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 	public function testUnexpectedEnvelopeLookupErrorIsNotSuppressed(): void {
 		$child = self::file(25, 'child-uuid', FileStatus::CANCELED);
 		$child->setParentFileId(13);
-		$this->files->method('getById')->with(13)->willThrowException(new \TypeError('invalid mapper state'));
+		$this->files->expects($this->atLeastOnce())->method('getById')->with(13)->willThrowException(new \TypeError('invalid mapper state'));
 		$this->dispatcher->expects($this->never())->method('dispatchTyped');
 		$this->expectException(\TypeError::class);
 
@@ -200,7 +200,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 	#[DataProvider('completionStates')]
 	public function testCompletionUsesPersistedStatus(FileStatus $before, FileStatus $after, bool $shouldPublish): void {
 		$root = self::file(13, 'request-uuid', $before);
-		$this->files->method('getById')->with(13)->willReturn(self::file(13, 'request-uuid', $after));
+		$this->files->expects($this->atLeastOnce())->method('getById')->with(13)->willReturn(self::file(13, 'request-uuid', $after));
 		$this->dispatcher->expects($shouldPublish ? $this->once() : $this->never())
 			->method('dispatchTyped');
 		$this->publisher->requestCompleted($root, $before->value);
@@ -223,7 +223,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 	}
 
 	public function testDeliveryEventUsesEnvelopeRootAndHidesRecipient(): void {
-		$this->deliveries->method('findById')->with(9)->willReturn(self::delivery(NotificationDeliveryState::ACCEPTED));
+		$this->deliveries->expects($this->atLeastOnce())->method('findById')->with(9)->willReturn(self::delivery(NotificationDeliveryState::ACCEPTED));
 		$child = self::file(25, 'child', FileStatus::ABLE_TO_SIGN);
 		$child->setParentFileId(13);
 		$root = self::file(13, 'root-uuid', FileStatus::ABLE_TO_SIGN);

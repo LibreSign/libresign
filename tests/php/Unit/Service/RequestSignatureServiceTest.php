@@ -229,7 +229,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('getByNodeId')
 			->with(9007199254740993)
 			->willReturn($existing);
-		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->expects($this->once())
 			->method('syncAllPolicies')
 			->with($existing, $this->anything());
@@ -268,7 +268,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->db->method('beginTransaction')->willReturnCallback(static function () use (&$inTransaction): void {
 			$inTransaction = true;
 		});
-		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($locked);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(7)->willReturn($locked);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
 			->willReturnCallback(function (File $file) use (&$inTransaction): File {
 				$this->assertTrue($inTransaction, 'The lock only lasts as long as a transaction.');
@@ -344,7 +344,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$existing = new \OCA\Libresign\Db\File();
 		$existing->setId(7);
 		$this->fileMapper->method('getByNodeId')->willReturn($existing);
-		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->method('syncAllPolicies')
 			->willThrowException(new LibresignException('The signing order cannot be changed after the signing flow has started.', 422));
 		$this->fileService->expects($this->never())->method('getNodeFromData');
@@ -550,8 +550,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$file->setId(41);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
-		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
-		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByUuid')->with('ready-uuid')->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
 			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
@@ -581,7 +581,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$file->setUuid('transaction-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
-		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$inTransaction = false;
 		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(
 			static function () use (&$inTransaction): void {
@@ -647,8 +647,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$file->setId(41);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
-		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
-		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByUuid')->with('ready-uuid')->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
 			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
@@ -726,7 +726,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	public function testDeletingARequestKeepsTheFilesButRemovesEveryRecordLikeDeletingTheFile(): void {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setId(31);
-		$this->fileMapper->method('getById')->with(31)->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(31)->willReturn($file);
 		$this->fileService->expects($this->once())->method('delete')->with(31, false);
 
 		$this->getService()->deleteRequestSignature(['file' => ['fileId' => 31]]);
@@ -1023,7 +1023,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByFileId')
 			->with(77)
 			->willReturn([]);
@@ -1114,7 +1114,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->signerValidator->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
-		$this->signRequestMapper->method('getByFileId')->with(77)->willReturn([]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(77)->willReturn([]);
 		$this->sequentialSigningService->method('determineSigningOrder')->willReturn(2);
 
 		$saved = [];
@@ -1190,7 +1190,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	public function testRollingBackASaveEvictsTheSignersItMayHaveActivatedFromTheCache(string $failingStep): void {
 		$file = $this->storedFile(77, FileStatus::ABLE_TO_SIGN);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
-		$this->fileMapper->method('getByIdForUpdate')->with(77)->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(77)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
 		$this->signerValidator->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
@@ -1261,7 +1261,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->signerValidator->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
-		$this->signRequestMapper->method('getByFileId')->with(77)->willReturn([]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(77)->willReturn([]);
 		$this->sequentialSigningService->method('determineSigningOrder')->willReturn(1);
 
 		$events = [];
@@ -1314,7 +1314,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByFileId')
 			->with(77)
 			->willReturn([]);
@@ -1386,7 +1386,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByFileId')
 			->with(77)
 			->willReturn([]);
@@ -1458,7 +1458,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByFileId')
 			->with(77)
 			->willReturn([]);
@@ -1718,7 +1718,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$childFile->setId(545);
 		$this->fileMapper->method('getChildrenFiles')->willReturn([$childFile]);
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getById')
 			->with($inputSignRequestId)
 			->willReturn($resolvedSignRequest);

@@ -30,7 +30,7 @@ final class SignerPluginTest extends TestCase {
 		bool $expectedHasMore,
 	): void {
 		$mapper = $this->createMock(IdentifyMethodMapper::class);
-		$mapper->method('searchByIdentifierValue')
+		$mapper->expects($this->atLeastOnce())->method('searchByIdentifierValue')
 			->with($search, 'current', $method, $limit + 1, $offset)
 			->willReturn($identifiers);
 
@@ -211,7 +211,7 @@ final class SignerPluginTest extends TestCase {
 		];
 
 		$mapper = $this->createMock(IdentifyMethodMapper::class);
-		$mapper->method('searchByIdentifierValue')
+		$mapper->expects($this->atLeastOnce())->method('searchByIdentifierValue')
 			->with('user', 'current', 'email', 11, 10)
 			->willReturn($identifiers);
 

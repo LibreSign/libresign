@@ -193,7 +193,7 @@ final class SignerIpGeolocationFilePolicyApplierTest extends \OCA\Libresign\Test
 				SignerIpGeolocationPolicy::KEY => ['effectiveValue' => self::STORED, 'sourceScope' => 'request'],
 			],
 		]);
-		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([$document]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(10)->willReturn([$document]);
 
 		$this->policyService->expects($this->never())->method('resolveForUserId');
 		$this->fileService->expects($this->never())->method('update');

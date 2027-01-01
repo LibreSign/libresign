@@ -311,9 +311,9 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		$existing = $this->createMock(File::class);
 		$existing->expects($this->once())->method('putContent')->with('new-signature');
 		$stored = $this->createMock(Folder::class);
-		$stored->method('get')->with('signature.png')->willReturn($existing);
+		$stored->expects($this->atLeastOnce())->method('get')->with('signature.png')->willReturn($existing);
 		$stored->expects($this->never())->method('newFile');
-		$this->storageFolder->method('getOrCreateFolder')->with(self::keyOf('signer@example.com'))->willReturn($stored);
+		$this->storageFolder->expects($this->atLeastOnce())->method('getOrCreateFolder')->with(self::keyOf('signer@example.com'))->willReturn($stored);
 
 		$this->prepareAndSave($this->signRequest, '', [['documentElementId' => 1, 'profileNodeId' => 10]], true);
 	}
@@ -344,7 +344,7 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		$savedInitial = $this->createMock(File::class);
 		$savedInitial->expects($this->once())->method('delete');
 		$stored = $this->createMock(Folder::class);
-		$stored->method('get')->with('initial.png')->willReturn($savedInitial);
+		$stored->expects($this->atLeastOnce())->method('get')->with('initial.png')->willReturn($savedInitial);
 		$stored->method('getDirectoryListing')->willReturn([$this->createMock(File::class)]);
 		$stored->expects($this->never())->method('delete');
 		$this->setStoredFolder($stored);
@@ -457,7 +457,7 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		$saved = $this->createMock(File::class);
 		$saved->expects($this->once())->method('delete');
 		$stored = $this->createMock(Folder::class);
-		$stored->method('get')->with('signature.png')->willReturn($saved);
+		$stored->expects($this->atLeastOnce())->method('get')->with('signature.png')->willReturn($saved);
 		$stored->method('getDirectoryListing')->willReturn([]);
 		$stored->expects($this->once())->method('delete');
 		$this->setStoredFolder($stored);

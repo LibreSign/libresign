@@ -31,8 +31,8 @@ final class Version19005Date20261109110000Test extends TestCase {
 			->willReturnOnConsecutiveCalls(true, false);
 		$table->expects($this->once())->method('dropColumn')->with('callback');
 		$schema = $this->createMock(ISchemaWrapper::class);
-		$schema->method('hasTable')->with('libresign_file')->willReturn(true);
-		$schema->method('getTable')->with('libresign_file')->willReturn($table);
+		$schema->expects($this->atLeastOnce())->method('hasTable')->with('libresign_file')->willReturn(true);
+		$schema->expects($this->atLeastOnce())->method('getTable')->with('libresign_file')->willReturn($table);
 		$output = $this->createStub(IOutput::class);
 		$migration = $this->migration($this->createStub(IAppConfig::class));
 
@@ -42,7 +42,7 @@ final class Version19005Date20261109110000Test extends TestCase {
 
 	public function testSkipsMissingFileTable(): void {
 		$schema = $this->createMock(ISchemaWrapper::class);
-		$schema->method('hasTable')->with('libresign_file')->willReturn(false);
+		$schema->expects($this->atLeastOnce())->method('hasTable')->with('libresign_file')->willReturn(false);
 
 		$this->assertNull($this->migration($this->createStub(IAppConfig::class))->changeSchema(
 			$this->createStub(IOutput::class),
@@ -76,9 +76,9 @@ final class Version19005Date20261109110000Test extends TestCase {
 				}),
 			)->willReturn($file);
 		$appData = $this->createMock(IAppData::class);
-		$appData->method('getFolder')->with('/')->willReturn($folder);
+		$appData->expects($this->atLeastOnce())->method('getFolder')->with('/')->willReturn($folder);
 		$factory = $this->createMock(IAppDataFactory::class);
-		$factory->method('get')->with(Application::APP_ID)->willReturn($appData);
+		$factory->expects($this->atLeastOnce())->method('get')->with(Application::APP_ID)->willReturn($appData);
 		$output = $this->createMock(IOutput::class);
 		$output->expects($this->once())->method('info')
 			->with($this->stringContains('backup-table-libresign_file_callback_'));
@@ -154,7 +154,7 @@ final class Version19005Date20261109110000Test extends TestCase {
 	public function testBacksUpGlobalCallbackEvenWhenColumnIsAbsent(): void {
 		$config = $this->createMock(IAppConfig::class);
 		$config->method('getKeys')->willReturn(['webhook_sign_url']);
-		$config->method('getValueString')->with(Application::APP_ID, 'webhook_sign_url')
+		$config->expects($this->atLeastOnce())->method('getValueString')->with(Application::APP_ID, 'webhook_sign_url')
 			->willReturn('https://example.test/callback?secret=abc');
 		$expectedJson = "{\n    \"webhook_sign_url\": \"https://example.test/callback?secret=abc\"\n}";
 		$file = $this->createMock(ISimpleFile::class);
@@ -164,7 +164,7 @@ final class Version19005Date20261109110000Test extends TestCase {
 			->with('backup-config-webhook_sign_url_Version19005Date20261109110000.json', $expectedJson)
 			->willReturn($file);
 		$appData = $this->createMock(IAppData::class);
-		$appData->method('getFolder')->with('/')->willReturn($folder);
+		$appData->expects($this->atLeastOnce())->method('getFolder')->with('/')->willReturn($folder);
 		$factory = $this->createMock(IAppDataFactory::class);
 		$factory->method('get')->willReturn($appData);
 		$output = $this->createMock(IOutput::class);
@@ -211,14 +211,14 @@ final class Version19005Date20261109110000Test extends TestCase {
 
 	public function testRemovesOnlyConfiguredLegacyWebhookUrl(): void {
 		$config = $this->createMock(IAppConfig::class);
-		$config->method('getKeys')->with(Application::APP_ID)->willReturn(['webhook_sign_url', 'signature_engine']);
+		$config->expects($this->atLeastOnce())->method('getKeys')->with(Application::APP_ID)->willReturn(['webhook_sign_url', 'signature_engine']);
 		$config->expects($this->once())->method('deleteKey')->with(Application::APP_ID, 'webhook_sign_url');
 		$this->migration($config)->postSchemaChange($this->createStub(IOutput::class), static fn (): ISchemaWrapper => throw new \LogicException('Schema unused'), []);
 	}
 
 	public function testLeavesConfigUntouchedWhenLegacyKeyIsMissing(): void {
 		$config = $this->createMock(IAppConfig::class);
-		$config->method('getKeys')->with(Application::APP_ID)->willReturn(['signature_engine']);
+		$config->expects($this->atLeastOnce())->method('getKeys')->with(Application::APP_ID)->willReturn(['signature_engine']);
 		$config->expects($this->never())->method('deleteKey');
 		$this->migration($config)->postSchemaChange($this->createStub(IOutput::class), static fn (): ISchemaWrapper => throw new \LogicException('Schema unused'), []);
 	}

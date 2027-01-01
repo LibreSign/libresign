@@ -141,7 +141,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 	public function testReportsDocumentReadableByOwnerAsAlreadyCorrect(): void {
 		$this->owner();
 		$this->idDocsMapper->method('getExternalSignerDocuments')->willReturn([self::row()]);
-		$this->folderService->method('getReadableNodeById')->with('owner', 100)->willReturn($this->createStub(File::class));
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')->with('owner', 100)->willReturn($this->createStub(File::class));
 		$this->folderService->expects($this->never())->method('getFolderForUserFile');
 		$this->fileMapper->expects($this->never())->method('update');
 
@@ -153,7 +153,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 	public function testSkipsNodeSharedBySeveralFileRecords(): void {
 		$this->owner();
 		$this->idDocsMapper->method('getExternalSignerDocuments')->willReturn([self::row()]);
-		$this->fileMapper->method('countByNodeId')->with(100)->willReturn(2);
+		$this->fileMapper->expects($this->atLeastOnce())->method('countByNodeId')->with(100)->willReturn(2);
 		$this->folderService->expects($this->never())->method('getUnauthenticatedFileByNodeId');
 
 		$result = $this->service()->run(true)[0];
@@ -180,7 +180,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$this->fileMapper->method('countByNodeId')->willReturn(1);
 		$source = $this->source();
 		$source->expects($this->never())->method('fopen');
-		$this->folderService->method('getUnauthenticatedFileByNodeId')->with(100)->willReturn($source);
+		$this->folderService->expects($this->atLeastOnce())->method('getUnauthenticatedFileByNodeId')->with(100)->willReturn($source);
 		$this->folderService->expects($this->never())->method('getFolderForUserFile');
 		$this->fileMapper->expects($this->never())->method('update');
 

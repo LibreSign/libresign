@@ -63,8 +63,8 @@ final class RequestSignGroupsPolicyGuardTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin');
 		$this->userSession->method('getUser')->willReturn($user);
-		$this->groupManager->method('isAdmin')->with('subadmin')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('subadmin')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($user)->willReturn(true);
 		$this->mockManageablePolicyScope($user, ['finance'], ['finance']);
 
 		$guard = $this->createGuard();
@@ -79,7 +79,7 @@ final class RequestSignGroupsPolicyGuardTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('ceo');
 		$this->userSession->method('getUser')->willReturn($user);
-		$this->groupManager->method('isAdmin')->with('ceo')->willReturn(false);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('ceo')->willReturn(false);
 		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
 		$this->mockManageablePolicyScope($user, ['board', 'company'], ['board', 'company']);
 
@@ -95,8 +95,8 @@ final class RequestSignGroupsPolicyGuardTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('ceo');
 		$this->userSession->method('getUser')->willReturn($user);
-		$this->groupManager->method('isAdmin')->with('ceo')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('ceo')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($user)->willReturn(true);
 		$this->mockManageablePolicyScope($user, ['board', 'company'], ['board', 'company']);
 
 		$guard = $this->createGuard();
@@ -109,8 +109,8 @@ final class RequestSignGroupsPolicyGuardTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('ceo');
 		$this->userSession->method('getUser')->willReturn($user);
-		$this->groupManager->method('isAdmin')->with('ceo')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('ceo')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($user)->willReturn(true);
 		$this->mockManageablePolicyScope($user, ['board', 'company'], ['board', 'company']);
 
 		$guard = $this->createGuard();
@@ -130,8 +130,8 @@ final class RequestSignGroupsPolicyGuardTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('ceo');
 		$this->userSession->method('getUser')->willReturn($user);
-		$this->groupManager->method('isAdmin')->with('ceo')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('ceo')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($user)->willReturn(true);
 		$this->mockManageablePolicyScope($user, ['board', 'company'], ['board']);
 
 		$guard = $this->createGuard();

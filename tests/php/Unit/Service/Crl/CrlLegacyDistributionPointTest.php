@@ -29,12 +29,12 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 	#[DataProvider('legacyLocalUrls')]
 	public function testLegacyLocalDistributionPointReturnsActionableStatus(string $templateUrl, string $url): void {
 		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValue')
+		$config->expects($this->atLeastOnce())->method('getSystemValue')
 			->with('trusted_domains', [])
 			->willReturn(['cloud.example.com']);
 
 		$policyService = $this->createMock(PolicyService::class);
-		$policyService->method('resolve')
+		$policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(CrlValidationPolicy::KEY)
 			->willReturn((new ResolvedPolicy())
 				->setPolicyKey(CrlValidationPolicy::KEY)
@@ -67,12 +67,12 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 
 	public function testSimilarLocalPathIsNotTreatedAsLegacyDistributionPoint(): void {
 		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValue')
+		$config->expects($this->atLeastOnce())->method('getSystemValue')
 			->with('trusted_domains', [])
 			->willReturn(['cloud.example.com']);
 
 		$policyService = $this->createMock(PolicyService::class);
-		$policyService->method('resolve')
+		$policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(CrlValidationPolicy::KEY)
 			->willReturn((new ResolvedPolicy())
 				->setPolicyKey(CrlValidationPolicy::KEY)

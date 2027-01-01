@@ -64,7 +64,7 @@ final class SignatureBackgroundServiceConsolidatedTest extends \OCA\Libresign\Te
 			'render_mode' => 'default',
 		], JSON_THROW_ON_ERROR);
 
-		$this->policyService->method('resolve')
+		$this->policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(SignatureTextPolicy::KEY)
 			->willReturn($this->createResolvedPolicy($consolidatedValue));
 
@@ -74,7 +74,7 @@ final class SignatureBackgroundServiceConsolidatedTest extends \OCA\Libresign\Te
 	}
 
 	public function testGetSignatureBackgroundTypeDefaultsToDefaultWhenNotSet(): void {
-		$this->policyService->method('resolve')
+		$this->policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(SignatureTextPolicy::KEY)
 			->willReturn($this->createResolvedPolicy('{}'));
 
@@ -88,7 +88,7 @@ final class SignatureBackgroundServiceConsolidatedTest extends \OCA\Libresign\Te
 			'background_type' => 'INVALID_VALUE',
 		], JSON_THROW_ON_ERROR);
 
-		$this->policyService->method('resolve')
+		$this->policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(SignatureTextPolicy::KEY)
 			->willReturn($this->createResolvedPolicy($consolidatedValue));
 
@@ -103,7 +103,7 @@ final class SignatureBackgroundServiceConsolidatedTest extends \OCA\Libresign\Te
 			'background_type' => 'deleted',
 		], JSON_THROW_ON_ERROR);
 
-		$this->policyService->method('resolve')
+		$this->policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(SignatureTextPolicy::KEY)
 			->willReturn($this->createResolvedPolicy($consolidatedValue));
 
@@ -117,7 +117,7 @@ final class SignatureBackgroundServiceConsolidatedTest extends \OCA\Libresign\Te
 			'background_type' => 'custom',
 		], JSON_THROW_ON_ERROR);
 
-		$this->policyService->method('resolve')
+		$this->policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(SignatureTextPolicy::KEY)
 			->willReturn($this->createResolvedPolicy($consolidatedValue));
 

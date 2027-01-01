@@ -20,10 +20,10 @@ final class SigningActivityCollectorTest extends TestCase {
 	public function testEachSigningMetricComesFromItsOwnEvent(ReportMode $mode): void {
 		$period = ReportPeriod::monthContaining(new \DateTimeImmutable('2026-09-15T00:00:00Z'));
 		$reader = $this->createMock(UsageActivityReader::class);
-		$reader->method('countSigningRequestsCreated')->with($period)->willReturn(5);
-		$reader->method('countSigningRequestsCompleted')->with($period)->willReturn(4);
-		$reader->method('countSigningRequestsRejected')->with($period)->willReturn(0);
-		$reader->method('countObserversAdded')->with($period)->willReturn(2);
+		$reader->expects($this->atLeastOnce())->method('countSigningRequestsCreated')->with($period)->willReturn(5);
+		$reader->expects($this->atLeastOnce())->method('countSigningRequestsCompleted')->with($period)->willReturn(4);
+		$reader->expects($this->atLeastOnce())->method('countSigningRequestsRejected')->with($period)->willReturn(0);
+		$reader->expects($this->atLeastOnce())->method('countObserversAdded')->with($period)->willReturn(2);
 
 		$values = (new SigningActivityCollector($reader))->collect($period, $mode);
 

@@ -142,7 +142,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testEffectiveEmbedsSytemAdminRuleCounts(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -185,9 +185,9 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testEffectiveEmbedsSubAdminRuleCountsForManagedGroupsOnly(): void {
-		$this->groupManager->method('isAdmin')->with('admin')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
-		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['finance']);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('admin')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($this->currentUser)->willReturn(['finance']);
 
 		$this->policyService
 			->expects($this->once())
@@ -232,9 +232,9 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testEffectiveHidesHiddenRequestAccessRuleCountsForSubAdmin(): void {
-		$this->groupManager->method('isAdmin')->with('admin')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
-		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['company', 'board']);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('admin')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($this->currentUser)->willReturn(['company', 'board']);
 		$this->mockDelegatedRequestSignGroups(['company', 'board'], ['company', 'board']);
 
 		$this->policyService
@@ -306,9 +306,9 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testEffectiveHidesHiddenConfettiRuleCountsForSubAdmin(): void {
-		$this->groupManager->method('isAdmin')->with('admin')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
-		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['board']);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('admin')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($this->currentUser)->willReturn(['board']);
 
 		$this->policyService
 			->expects($this->exactly(2))
@@ -379,9 +379,9 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testEffectiveKeepsNonEditablePoliciesVisibleForSubAdmin(): void {
-		$this->groupManager->method('isAdmin')->with('admin')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
-		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['finance']);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('admin')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($this->currentUser)->willReturn(['finance']);
 
 		$this->policyService
 			->expects($this->exactly(2))
@@ -445,8 +445,8 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testEffectiveEmbedsZeroCountsForRegularUser(): void {
-		$this->groupManager->method('isAdmin')->with('admin')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(false);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('admin')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(false);
 
 		$this->policyService->expects($this->never())->method('getRuleCounts');
 
@@ -766,7 +766,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testGetGroupReturnsStoredGroupPolicy(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -814,7 +814,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetGroupReturnsSavedGroupPolicy(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -844,7 +844,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetGroupReturnsEffectiveValueForConsolidatedSignatureStamp(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -897,7 +897,7 @@ final class PolicyControllerTest extends TestCase {
 			$this->policyManagementScopeService,
 		);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -927,11 +927,11 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testGetGroupReturnsForbiddenWhenRequestAccessRuleIsHiddenFromSubAdmin(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
@@ -975,15 +975,15 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testGetGroupReturnsForbiddenWhenConfettiSeedRuleIsHiddenFromSubAdmin(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($this->currentUser)
 			->willReturn(['board']);
@@ -1022,11 +1022,11 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testListGroupPoliciesHidesSysadminDelegationRulesFromSubAdmin(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
@@ -1094,15 +1094,15 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testListGroupPoliciesHidesConfettiSeedRulesFromSubAdmin(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($this->currentUser)
 			->willReturn(['board']);
@@ -1155,7 +1155,7 @@ final class PolicyControllerTest extends TestCase {
 			$this->policyManagementScopeService,
 		);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1202,15 +1202,15 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetGroupAllowsSubAdminOfTargetGroup(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($this->currentUser)
 			->willReturn(['finance', 'board']);
@@ -1237,7 +1237,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetGroupReturnsForbiddenWhenGlobalDefaultBlocksLowerLevelOverrides(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1257,7 +1257,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetGroupBubblesUnexpectedExceptions(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1275,7 +1275,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearGroupBubblesUnexpectedExceptions(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1293,7 +1293,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearGroupReturnsForbiddenWhenGlobalDefaultBlocksLowerLevelOverrides(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1313,7 +1313,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearGroupReturnsBadRequestWhenPolicyDoesNotSupportGroupScope(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1333,15 +1333,15 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearGroupReturnsForbiddenForSubAdminEvenOnManagedGroup(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($this->currentUser)
 			->willReturn(['finance', 'board']);
@@ -1361,7 +1361,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testGetGroupExposesDeleteCapabilityForCurrentActor(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1397,7 +1397,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetUserPolicyForTargetUserReturnsSavedExplicitPolicy(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1435,7 +1435,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearUserPolicyForTargetUserReturnsClearedExplicitPolicy(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1471,20 +1471,20 @@ final class PolicyControllerTest extends TestCase {
 		$this->groupManager
 			->method('isAdmin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->userManager
+		$this->userManager->expects($this->atLeastOnce())
 			->method('get')
 			->with('user1')
 			->willReturn($targetUser = $this->createMock(IUser::class));
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('getSubAdminsGroups')
 			->with($this->currentUser)
 			->willReturn([$managedGroup = $this->createMock(\OCP\IGroup::class)]);
 		$managedGroup->method('getGID')->willReturn('board');
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($targetUser)
 			->willReturn(['board']);
@@ -1529,20 +1529,20 @@ final class PolicyControllerTest extends TestCase {
 		$this->groupManager
 			->method('isAdmin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->userManager
+		$this->userManager->expects($this->atLeastOnce())
 			->method('get')
 			->with('user1')
 			->willReturn($targetUser = $this->createMock(IUser::class));
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('getSubAdminsGroups')
 			->with($this->currentUser)
 			->willReturn([$managedGroup = $this->createMock(\OCP\IGroup::class)]);
 		$managedGroup->method('getGID')->willReturn('board');
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($targetUser)
 			->willReturn(['board']);
@@ -1581,7 +1581,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetUserPolicyForTargetUserReturnsBadRequestWhenServiceBlocksSave(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1620,7 +1620,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetUserPolicyForTargetUserBubblesUnexpectedExceptions(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1657,7 +1657,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearUserPolicyForTargetUserBubblesUnexpectedExceptions(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1681,11 +1681,11 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetUserPolicyForTargetUserReturnsForbiddenWhenCurrentActorCannotManageTargetUser(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(false);
@@ -1709,20 +1709,20 @@ final class PolicyControllerTest extends TestCase {
 		$this->groupManager
 			->method('isAdmin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->userManager
+		$this->userManager->expects($this->atLeastOnce())
 			->method('get')
 			->with('user1')
 			->willReturn($targetUser = $this->createMock(IUser::class));
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('getSubAdminsGroups')
 			->with($this->currentUser)
 			->willReturn([$managedGroup = $this->createMock(\OCP\IGroup::class)]);
 		$managedGroup->method('getGID')->willReturn('board');
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($targetUser)
 			->willReturn(['board']);
@@ -1750,11 +1750,11 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearUserPolicyForTargetUserReturnsForbiddenWhenCurrentActorCannotManageTargetUser(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(false);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(false);
@@ -1840,7 +1840,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetGroupReturnsSavedCrlValidationGroupPolicy(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1870,7 +1870,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testSetGroupReturnsBadRequestWhenTsaDoesNotSupportGroupScope(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -1920,7 +1920,7 @@ final class PolicyControllerTest extends TestCase {
 	}
 
 	public function testClearGroupReturnsOkWhenCrlValidationSupportsGroupScope(): void {
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -2036,15 +2036,15 @@ final class PolicyControllerTest extends TestCase {
 			->method('isAdmin')
 			->willReturn(false);
 
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('getSubAdminsGroups')
 			->with($this->currentUser)
 			->willReturn([$this->createGroup('finance')]);
-		$this->policyService
+		$this->policyService->expects($this->atLeastOnce())
 			->method('resolveForUser')
 			->with(RequestSignGroupsPolicy::KEY, $this->currentUser)
 			->willReturn((new ResolvedPolicy())
@@ -2072,18 +2072,18 @@ final class PolicyControllerTest extends TestCase {
 			->method('isAdmin')
 			->willReturn(false);
 
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('getSubAdminsGroups')
 			->with($this->currentUser)
 			->willReturn([
 				$this->createGroup('board'),
 				$this->createGroup('company'),
 			]);
-		$this->policyService
+		$this->policyService->expects($this->atLeastOnce())
 			->method('resolveForUser')
 			->with(RequestSignGroupsPolicy::KEY, $this->currentUser)
 			->willReturn((new ResolvedPolicy())
@@ -2118,18 +2118,18 @@ final class PolicyControllerTest extends TestCase {
 			->method('isAdmin')
 			->willReturn(false);
 
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('isSubAdmin')
 			->with($this->currentUser)
 			->willReturn(true);
-		$this->subAdmin
+		$this->subAdmin->expects($this->atLeastOnce())
 			->method('getSubAdminsGroups')
 			->with($this->currentUser)
 			->willReturn([
 				$this->createGroup('board'),
 				$this->createGroup('company'),
 			]);
-		$this->policyService
+		$this->policyService->expects($this->atLeastOnce())
 			->method('resolveForUser')
 			->with(RequestSignGroupsPolicy::KEY, $this->currentUser)
 			->willReturn((new ResolvedPolicy())

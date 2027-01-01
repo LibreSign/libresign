@@ -415,11 +415,11 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	public function testSaveVisibleElementUpdatesImage(string $base64, string $content): void {
 		$element = new UserElement();
 		$element->setNodeId(42);
-		$this->userElementMapper->method('findOne')->with(['id' => 10])->willReturn($element);
+		$this->userElementMapper->expects($this->atLeastOnce())->method('findOne')->with(['id' => 10])->willReturn($element);
 		$this->userElementMapper->expects($this->never())->method('update');
 		$file = $this->createMock(File::class);
 		$file->expects($this->once())->method('putContent')->with($content);
-		$this->folderService->method('getFileByNodeId')->with(42)->willReturn($file);
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(42)->willReturn($file);
 		$this->fileInputValidator->expects($this->once())->method('validateBase64')
 			->with($base64, FileInputValidator::TYPE_VISIBLE_ELEMENT_USER);
 
@@ -442,11 +442,11 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$element = new UserElement();
 		$element->setNodeId(42);
 		$element->setStarred(0);
-		$this->userElementMapper->method('findOne')->with(['id' => 10])->willReturn($element);
+		$this->userElementMapper->expects($this->atLeastOnce())->method('findOne')->with(['id' => 10])->willReturn($element);
 		$this->userElementMapper->expects($this->once())->method('update')->with($element);
 		$file = $this->createMock(File::class);
 		$file->expects($this->once())->method('putContent')->with('image');
-		$this->folderService->method('getFileByNodeId')->with(42)->willReturn($file);
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(42)->willReturn($file);
 
 		$this->getService()->saveVisibleElement([
 			'elementId' => 10, 'starred' => true, 'file' => ['base64' => 'aW1hZ2U='],
@@ -466,8 +466,8 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn(42);
 		$this->folderService->method('getFolder')->willReturn($root);
-		$this->folderService->method('getFolderName')->with($data, $user)->willReturn('signer-folder');
-		$root->method('newFolder')->with('signer-folder')->willReturn($folder);
+		$this->folderService->expects($this->atLeastOnce())->method('getFolderName')->with($data, $user)->willReturn('signer-folder');
+		$root->expects($this->atLeastOnce())->method('newFolder')->with('signer-folder')->willReturn($folder);
 		$folder->expects($this->once())->method('newFile')->with(
 			$this->callback(static fn (string $name): bool => str_ends_with($name, '.png')
 				&& \Sabre\DAV\UUIDUtil::validateUUID(substr($name, 0, -4))),
@@ -502,7 +502,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$folder = $this->createMock(Folder::class);
 		$file = $this->createStub(File::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
-		$root->method('getOrCreateFolder')->with('session-id')->willReturn($folder);
+		$root->expects($this->atLeastOnce())->method('getOrCreateFolder')->with('session-id')->willReturn($folder);
 		$folder->expects($this->once())->method('newFile')
 			->with('initial_' . $createdAt->getTimestamp() . '.png', 'image')->willReturn($file);
 		$this->userElementMapper->expects($this->never())->method('insert');
@@ -523,7 +523,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$other->expects($this->never())->method('putContent');
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->method('getSessionId')->willReturn('session-id');
-		$root->method('get')->with('session-id')->willReturn($folder);
+		$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willReturn($folder);
 		$root->expects($this->never())->method('newFolder');
 		$folder->method('getDirectoryListing')->willReturn($exists ? [$other, $target] : [$other]);
 		$this->userElementMapper->expects($this->never())->method('insert');
@@ -553,9 +553,9 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 			$folder = $this->createMock(Folder::class);
 			$expected = [$this->createMock(File::class)];
 			$folder->method('getDirectoryListing')->willReturn($expected);
-			$root->method('get')->with('session-id')->willReturn($folder);
+			$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willReturn($folder);
 		} else {
-			$root->method('get')->with('session-id')->willThrowException(new NotFoundException());
+			$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willThrowException(new NotFoundException());
 		}
 		$this->assertSame($expected, $this->getService()->getElementsFromSession());
 	}
@@ -569,7 +569,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$file->method('getMTime')->willReturn(1700000000);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->method('getSessionId')->willReturn('session-id');
-		$root->method('get')->with('session-id')->willReturn($folder);
+		$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willReturn($folder);
 		$folder->method('getDirectoryListing')->willReturn([$file]);
 		$this->urlGenerator->expects($this->once())->method('linkToRoute')->with(
 			'ocs.libresign.SignatureElements.previewSignatureElement',
@@ -595,7 +595,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->folderService->expects($this->never())->method('getFileByNodeId');
 		$this->sessionService->method('getSessionId')->willReturn('session-id');
-		$root->method('get')->with('session-id')->willReturn($folder);
+		$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willReturn($folder);
 		$folder->method('getDirectoryListing')->willReturn($exists ? [$other, $target] : [$other]);
 
 		if (!$exists) {
@@ -608,7 +608,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$root = $this->createMock(Folder::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->method('getSessionId')->willReturn('session-id');
-		$root->method('get')->with('session-id')->willThrowException(new NotFoundException());
+		$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willThrowException(new NotFoundException());
 
 		$this->expectException(DoesNotExistException::class);
 		$this->getService()->getElementFromSessionByNodeId(42);
@@ -644,8 +644,8 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$otherType->expects($this->never())->method('delete');
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->method('getSessionId')->willReturn('session-id');
-		$root->method('get')->with('session-id')->willReturn($folder);
-		$root->method('getOrCreateFolder')->with('session-id')->willReturn($folder);
+		$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willReturn($folder);
+		$root->expects($this->atLeastOnce())->method('getOrCreateFolder')->with('session-id')->willReturn($folder);
 		$folder->method('getDirectoryListing')->willReturn([$sameType, $otherType]);
 		$now = new \DateTime('@1800000000');
 		$this->timeFactory->method('getDateTime')->willReturn($now);
@@ -667,9 +667,9 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	public function testSaveVisibleElementRejectsInvalidUrlImageInput(string $url, string $mime, string $body, string $error): void {
 		$element = new UserElement();
 		$element->setNodeId(42);
-		$this->userElementMapper->method('findOne')->with(['id' => 10])->willReturn($element);
+		$this->userElementMapper->expects($this->atLeastOnce())->method('findOne')->with(['id' => 10])->willReturn($element);
 		$file = $this->createMock(File::class);
-		$this->folderService->method('getFileByNodeId')->with(42)->willReturn($file);
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(42)->willReturn($file);
 		$response = $this->createMock(IResponse::class);
 		$response->method('getHeader')->with('Content-Type')->willReturn($mime);
 		$response->method('getBody')->willReturn($body);
@@ -694,15 +694,15 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	): void {
 		$element = new UserElement();
 		$element->setNodeId(42);
-		$this->userElementMapper->method('findOne')->with(['id' => 10])->willReturn($element);
+		$this->userElementMapper->expects($this->atLeastOnce())->method('findOne')->with(['id' => 10])->willReturn($element);
 		$file = $this->createMock(File::class);
-		$this->folderService->method('getFileByNodeId')->with(42)->willReturn($file);
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(42)->willReturn($file);
 
 		$response = $this->createMock(IResponse::class);
-		$response->method('getHeader')->with('Content-Type')->willReturn('image/png');
+		$response->expects($this->atLeastOnce())->method('getHeader')->with('Content-Type')->willReturn('image/png');
 		$response->method('getBody')->willReturn($content);
 		$client = $this->createMock(IClient::class);
-		$client->method('get')->with('https://example.com/image.png')->willReturn($response);
+		$client->expects($this->atLeastOnce())->method('get')->with('https://example.com/image.png')->willReturn($response);
 		$this->clientService->method('newClient')->willReturn($client);
 
 		$mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
@@ -794,7 +794,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$image->method('getMTime')->willReturn(1700000001);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->method('getSessionId')->willReturn('session-id');
-		$root->method('get')->with('session-id')->willReturn($folder);
+		$root->expects($this->atLeastOnce())->method('get')->with('session-id')->willReturn($folder);
 		$folder->method('getDirectoryListing')->willReturn([$this->createMock(Folder::class), $image]);
 		$this->urlGenerator->expects($this->once())->method('linkToRoute')->with(
 			'ocs.libresign.SignatureElements.previewSignatureElement',

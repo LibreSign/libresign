@@ -219,7 +219,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$request = new SignRequest();
 		$request->setId(77);
 		$request->setDisplayName('Signer Name');
-		$this->accountFileService->method('getSignRequestByUuid')->with('request-uuid')->willReturn($request);
+		$this->accountFileService->expects($this->atLeastOnce())->method('getSignRequestByUuid')->with('request-uuid')->willReturn($request);
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('internal-uid');
 		$user->method('getPrimaryEMailAddress')->willReturn('signer@example.com');
@@ -243,9 +243,9 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$method->method('getEntity')->willReturn($entity);
 			$methods[$entity->getIdentifierKey()][] = $method;
 		}
-		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn($methods);
+		$this->identifyMethodService->expects($this->atLeastOnce())->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn($methods);
 		$this->identifyMethodMapper->expects($this->once())->method('update')->with($matching);
-		$this->appConfig->method('getValueString')->with('core', 'newUser.sendEmail', 'yes')->willReturn($sendEmail);
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')->with('core', 'newUser.sendEmail', 'yes')->willReturn($sendEmail);
 		if ($sendEmail === 'yes') {
 			$template = $this->createMock(\OCP\Mail\IEMailTemplate::class);
 			$this->newUserMail->expects($this->once())->method('generateTemplate')->with($user, false)->willReturn($template);
@@ -327,7 +327,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testAccountCreationNormalizesUnknownUuid(): void {
 		$uuid = '12345678-1234-1234-1234-123456789012';
-		$this->accountFileService->method('getSignRequestByUuid')->with($uuid)
+		$this->accountFileService->expects($this->atLeastOnce())->method('getSignRequestByUuid')->with($uuid)
 			->willThrowException(new DoesNotExistException('Missing request'));
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionCode(1);
@@ -340,8 +340,8 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$uuid = '12345678-1234-1234-1234-123456789012';
 		$request = new SignRequest();
 		$request->setId(77);
-		$this->accountFileService->method('getSignRequestByUuid')->with($uuid)->willReturn($request);
-		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn([]);
+		$this->accountFileService->expects($this->atLeastOnce())->method('getSignRequestByUuid')->with($uuid)->willReturn($request);
+		$this->identifyMethodService->expects($this->atLeastOnce())->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn([]);
 		$this->accountFileService->expects($this->never())->method('getFileByUuid');
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionCode(1);
@@ -361,11 +361,11 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$uuid = '12345678-1234-1234-1234-123456789012';
 		$request = new SignRequest();
 		$request->setId(77);
-		$this->accountFileService->method('getSignRequestByUuid')->with($uuid)->willReturn($request);
+		$this->accountFileService->expects($this->atLeastOnce())->method('getSignRequestByUuid')->with($uuid)->willReturn($request);
 		$error = new LibresignException($message);
 		$method = $this->createMock(IIdentifyMethod::class);
 		$method->expects($this->once())->method('validateToCreateAccount')->with('signer@example.com')->willThrowException($error);
-		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn(['email' => [$method]]);
+		$this->identifyMethodService->expects($this->atLeastOnce())->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn(['email' => [$method]]);
 		$this->accountFileService->expects($this->never())->method('getFileByUuid');
 		$this->expectExceptionObject($error);
 		$this->getService()->validateCreateToSign(['uuid' => $uuid, 'user' => ['identify' => ['email' => 'signer@example.com']]]);
@@ -380,14 +380,14 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$uuid = '12345678-1234-1234-1234-123456789012';
 		$request = new SignRequest();
 		$request->setId(77);
-		$this->accountFileService->method('getSignRequestByUuid')->with($uuid)->willReturn($request);
+		$this->accountFileService->expects($this->atLeastOnce())->method('getSignRequestByUuid')->with($uuid)->willReturn($request);
 		$methods = [];
 		foreach (['email' => 'signer@example.com', 'account' => 'signer'] as $name => $value) {
 			$method = $this->createMock(IIdentifyMethod::class);
 			$method->expects($this->once())->method('validateToCreateAccount')->with($value);
 			$methods[$name] = [$method];
 		}
-		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn($methods);
+		$this->identifyMethodService->expects($this->atLeastOnce())->method('getIdentifyMethodsFromSignRequestId')->with(77)->willReturn($methods);
 		$node = $hasFile ? $this->createMock(File::class) : null;
 		$this->accountFileService->expects($password === '' ? $this->never() : $this->once())
 			->method('getFileByUuid')->with($uuid)->willReturn(['fileToSign' => $node]);

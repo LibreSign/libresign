@@ -51,7 +51,7 @@ final class ConfigServiceTest extends TestCase {
 
 	#[DataProvider('providerGetConfigCases')]
 	public function testGetConfigReturnsExpectedState(int|string|null $storedLevel, bool $expectedEnabled, int $expectedDefaultLevel): void {
-		$this->policyService
+		$this->policyService->expects($this->atLeastOnce())
 			->method('getSystemPolicy')
 			->with('docmdp')
 			->willReturn($storedLevel === null

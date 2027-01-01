@@ -707,7 +707,7 @@ final class ContactPhonePluginTest extends TestCase {
 		$context->set('sms', '+12025551234', '+12025551234');
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
-		$searchNormalizer->method('tryNormalizePhoneNumber')
+		$searchNormalizer->expects($this->atLeastOnce())->method('tryNormalizePhoneNumber')
 			->with('+12025551234', 'sms')
 			->willReturn('+12025551234');
 

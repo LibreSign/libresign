@@ -124,7 +124,7 @@ final class CertificatePolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestC
 
 		if ($exists) {
 			$file = $this->createMock(ISimpleFile::class);
-			$folder->method('getFile')->with('certificate-policy.pdf')->willReturn($file);
+			$folder->expects($this->atLeastOnce())->method('getFile')->with('certificate-policy.pdf')->willReturn($file);
 			$this->assertSame($file, $service->getFile());
 		} else {
 			$folder->method('getFile')->willThrowException(new NotFoundException());

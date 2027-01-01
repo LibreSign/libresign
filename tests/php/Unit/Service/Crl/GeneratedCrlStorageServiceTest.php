@@ -207,13 +207,13 @@ final class GeneratedCrlStorageServiceTest extends TestCase {
 		$generationFolder = $this->createMock(ISimpleFolder::class);
 		$scopeFolder = $this->createMock(ISimpleFolder::class);
 
-		$this->appData->method('getFolder')
+		$this->appData->expects($this->atLeastOnce())->method('getFolder')
 			->with('/')
 			->willReturn($rootFolder);
-		$rootFolder->method('getFolder')->with('generated_crl')->willReturn($generatedFolder);
-		$generatedFolder->method('getFolder')->with('instance-a')->willReturn($instanceFolder);
-		$instanceFolder->method('getFolder')->with('1')->willReturn($generationFolder);
-		$generationFolder->method('getFolder')->with('o')->willReturn($scopeFolder);
+		$rootFolder->expects($this->atLeastOnce())->method('getFolder')->with('generated_crl')->willReturn($generatedFolder);
+		$generatedFolder->expects($this->atLeastOnce())->method('getFolder')->with('instance-a')->willReturn($instanceFolder);
+		$instanceFolder->expects($this->atLeastOnce())->method('getFolder')->with('1')->willReturn($generationFolder);
+		$generationFolder->expects($this->atLeastOnce())->method('getFolder')->with('o')->willReturn($scopeFolder);
 
 		$existingMetaContent = '{"refreshDate":"2026-06-14","engineType":"o"}';
 		$existingMetaFile = $this->createMock(ISimpleFile::class);
@@ -251,13 +251,13 @@ final class GeneratedCrlStorageServiceTest extends TestCase {
 		$generationFolder = $this->createMock(ISimpleFolder::class);
 		$scopeFolder = $this->createMock(ISimpleFolder::class);
 
-		$this->appData->method('getFolder')
+		$this->appData->expects($this->atLeastOnce())->method('getFolder')
 			->with('/')
 			->willReturn($rootFolder);
-		$rootFolder->method('getFolder')->with('generated_crl')->willReturn($generatedFolder);
-		$generatedFolder->method('getFolder')->with('instance-a')->willReturn($instanceFolder);
-		$instanceFolder->method('getFolder')->with('1')->willReturn($generationFolder);
-		$generationFolder->method('getFolder')->with('o')->willReturn($scopeFolder);
+		$rootFolder->expects($this->atLeastOnce())->method('getFolder')->with('generated_crl')->willReturn($generatedFolder);
+		$generatedFolder->expects($this->atLeastOnce())->method('getFolder')->with('instance-a')->willReturn($instanceFolder);
+		$instanceFolder->expects($this->atLeastOnce())->method('getFolder')->with('1')->willReturn($generationFolder);
+		$generationFolder->expects($this->atLeastOnce())->method('getFolder')->with('o')->willReturn($scopeFolder);
 
 		$metaFile = $this->createMock(ISimpleFile::class);
 		$metaFile->method('getContent')->willReturn('{"refreshDate":"2026-06-14"}');

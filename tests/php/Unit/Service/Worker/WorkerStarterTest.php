@@ -19,14 +19,14 @@ use PHPUnit\Framework\TestCase;
 final class WorkerStarterTest extends TestCase {
 	public function testCannotStartWithoutCliPhp(): void {
 		$finder = $this->createMock(IBinaryFinder::class);
-		$finder->method('findBinaryPath')->with('php')->willReturn(false);
+		$finder->expects($this->atLeastOnce())->method('findBinaryPath')->with('php')->willReturn(false);
 		$starter = new WorkerStarter($finder, $this->createStub(WorkerConfiguration::class));
 		$this->expectException(\RuntimeException::class);
 		$starter->startWorker();
 	}
 	public function testUsesArgumentArrayAndExitsWhenQueueDrains(): void {
 		$finder = $this->createMock(IBinaryFinder::class);
-		$finder->method('findBinaryPath')->with('php')->willReturn('/usr/bin/php');
+		$finder->expects($this->atLeastOnce())->method('findBinaryPath')->with('php')->willReturn('/usr/bin/php');
 		$config = $this->createMock(WorkerConfiguration::class);
 		$config->method('getSigningJobClasses')->willReturn([SignFileJob::class]);
 		$process = $this->createMock(Process::class);

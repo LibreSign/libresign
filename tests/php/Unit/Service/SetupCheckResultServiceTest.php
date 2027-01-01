@@ -98,7 +98,7 @@ final class SetupCheckResultServiceTest extends TestCase {
 
 	public function testGetFormattedChecksOmitsJSignPdfForPhpNative(): void {
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with(Application::APP_ID, 'signature_engine', 'JSignPdf')
 			->willReturn('PhpNative');
 		$this->jSignPdfSetupCheck->expects($this->never())->method('run');

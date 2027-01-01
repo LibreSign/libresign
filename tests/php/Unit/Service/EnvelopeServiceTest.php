@@ -359,7 +359,7 @@ final class EnvelopeServiceTest extends TestCase {
 		$envelope = new FileEntity();
 		$envelope->setUserId('storage-user');
 		$envelope->setNodeId(321);
-		$this->folderService->method('getCreatableFolderById')->with('storage-user', 321)->willReturn(null);
+		$this->folderService->expects($this->atLeastOnce())->method('getCreatableFolderById')->with('storage-user', 321)->willReturn(null);
 
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('Envelope folder not found');

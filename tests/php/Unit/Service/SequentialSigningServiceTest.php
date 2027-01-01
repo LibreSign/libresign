@@ -567,7 +567,7 @@ final class SequentialSigningServiceTest extends TestCase {
 			[1, SignRequestStatus::SIGNED, 1],
 			[2, SignRequestStatus::DRAFT, 3],
 		]);
-		$this->signRequestMapper->method('getByFileId')->with(55)->willReturn($requests);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(55)->willReturn($requests);
 		$this->signRequestMapper->expects($this->once())->method('update');
 		$this->identifyMethodService->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
 

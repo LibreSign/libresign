@@ -82,7 +82,7 @@ final class FrozenFilePolicySnapshotResolverTest extends TestCase {
 		$oldest->setId(2);
 		$oldest->setMetadata($this->fileWithSnapshot(['mode' => 'required'])->getMetadata());
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getChildrenFiles')
 			->with(1)
 			->willReturn([$newer, $oldest]);

@@ -80,7 +80,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$delivery->setEventType('sign_request_canceled');
 		$this->enqueueSnapshot($delivery, $codec);
 		$mapper = $this->createMock(NotificationDeliveryMapper::class);
-		$mapper->method('findById')->with(31)->willReturn($delivery);
+		$mapper->expects($this->atLeastOnce())->method('findById')->with(31)->willReturn($delivery);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')
 			->with($delivery, $this->callback(static function (NotificationMessage $msg): bool {
