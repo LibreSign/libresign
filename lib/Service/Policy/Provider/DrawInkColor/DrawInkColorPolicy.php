@@ -45,6 +45,8 @@ final class DrawInkColorPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: self::DEFAULT_COLOR,
 				allowedValues: [],
+				supportsRequestOverride: false,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static fn (mixed $rawValue): string => is_string($rawValue) ? strtolower(trim($rawValue)) : '',
 				validator: static function (mixed $value): void {
 					if (!is_string($value) || !self::isValidColor($value)) {
@@ -53,10 +55,8 @@ final class DrawInkColorPolicy implements IPolicyDefinitionProvider {
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				supportsUserPreference: false,
-				supportsRequestOverride: false,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
-				supportedScopes: [PolicySpec::SCOPE_SYSTEM],
 				supportsGroupAdminDelegation: false,
+				supportedScopes: [PolicySpec::SCOPE_SYSTEM],
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

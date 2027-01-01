@@ -32,13 +32,13 @@ final class SigningModePolicy implements IPolicyDefinitionProvider {
 				key: self::KEY_SIGNING_MODE,
 				defaultSystemValue: 'sync',
 				allowedValues: ['sync', 'async'],
+				supportsRequestOverride: false,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static fn (mixed $rawValue): string => in_array((string)$rawValue, ['sync', 'async'], true)
 					? (string)$rawValue
 					: 'sync',
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE,
 				supportsUserPreference: false,
-				supportsRequestOverride: false,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				supportedScopes: [PolicySpec::SCOPE_SYSTEM],
 				compositeChildren: [WorkerConfigPolicy::KEY],
 			),

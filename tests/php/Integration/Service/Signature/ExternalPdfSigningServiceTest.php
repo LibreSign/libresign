@@ -589,9 +589,9 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$withTimestamp = new SigningContextDto(
 			new PdfContentDto($pdf),
 			new SigningOptionsDto(
-				signatureProfile: SignatureProfile::PadesBaselineB,
 				timestamp: new TimestampOptionsDto('https://ts.invalid.example'),
 				useDefaultAppearance: false,
+				signatureProfile: SignatureProfile::PadesBaselineB,
 			),
 			new SigningCertificateDto($identity['certificate'], [$identity['ca']]),
 		);
@@ -623,8 +623,8 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$context = new SigningContextDto(
 			new PdfContentDto($pdf),
 			new SigningOptionsDto(
-				signatureProfile: $profile,
 				useDefaultAppearance: false,
+				signatureProfile: $profile,
 			),
 			new SigningCertificateDto($identity['certificate'], [$identity['ca']]),
 		);
@@ -1284,9 +1284,9 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 					reason: 'issue 8354 integration test',
 					actor: new SignatureActorDto(name: 'Integration Test Signer'),
 				),
-				certificationLevel: $certificationLevel,
-				signatureProfile: $signatureProfile,
 				useDefaultAppearance: false,
+				signatureProfile: $signatureProfile,
+				certificationLevel: $certificationLevel,
 			),
 			new SigningCertificateDto($certificatePem, $chainPem),
 		);

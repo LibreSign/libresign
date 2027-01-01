@@ -144,9 +144,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			supportsUserPreference: $supportsUserPreference,
 			supportsRequestOverride: $supportsRequestOverride,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			supportsUserPreference: $supportsUserPreference,
 		);
 
 		$resolved = (new DefaultPolicyResolver($source))->resolve($definition, PolicyContext::fromUserId('john'));
@@ -248,9 +248,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			supportsUserPreference: true,
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			supportsUserPreference: true,
 		);
 	}
 
@@ -927,9 +927,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'admin_only_policy',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'strict'],
-			supportsUserPreference: false,
 			supportsRequestOverride: false,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			supportsUserPreference: false,
 		);
 
 		$resolver = new DefaultPolicyResolver($source);
@@ -955,9 +955,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'admin_only_policy',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'strict'],
-			supportsUserPreference: false,
 			supportsRequestOverride: false,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			supportsUserPreference: false,
 		);
 
 		$resolver = new DefaultPolicyResolver($source);
@@ -981,9 +981,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'admin_only_policy',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'strict'],
-			supportsUserPreference: false,
 			supportsRequestOverride: false,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			supportsUserPreference: false,
 		);
 
 		$resolver = new DefaultPolicyResolver($source);
@@ -1015,9 +1015,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			supportsUserPreference: $supportsUserPreference,
 			supportsRequestOverride: $supportsUserPreference,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			supportsUserPreference: $supportsUserPreference,
 		);
 
 		$resolver = new DefaultPolicyResolver($source);
@@ -1101,9 +1101,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			supportsUserPreference: true,
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			supportsUserPreference: true,
 		);
 
 		$resolver = new DefaultPolicyResolver($source);
@@ -1151,9 +1151,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'signing_mode',
 			defaultSystemValue: 'sync',
 			allowedValues: ['sync', 'async'],
-			supportsUserPreference: false,
 			supportsRequestOverride: false,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			supportsUserPreference: false,
 			supportedScopes: [PolicySpec::SCOPE_SYSTEM],
 		);
 
@@ -1185,9 +1185,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'signing_mode',
 			defaultSystemValue: 'sync',
 			allowedValues: ['sync', 'async'],
-			supportsUserPreference: false,
 			supportsRequestOverride: false,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			supportsUserPreference: false,
 			supportedScopes: $supportedScopes,
 		);
 
@@ -1208,9 +1208,9 @@ final class DefaultPolicyResolverTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			resolutionMode: PolicySpec::RESOLUTION_MODE_VALUE_CHOICE,
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			resolutionMode: PolicySpec::RESOLUTION_MODE_VALUE_CHOICE,
 		);
 	}
 

@@ -37,6 +37,8 @@ final class IdentificationDocumentsPolicy implements IPolicyDefinitionProvider {
 					'approvers' => ['admin'],
 				],
 				allowedValues: static fn (): array => [],
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 				normalizer: static fn (mixed $rawValue): array => \OCA\Libresign\Service\Policy\Provider\IdentificationDocuments\IdentificationDocumentsPolicyValue::normalize($rawValue, false),
 				validator: static function (mixed $value): void {
 					if (!is_array($value)) {
@@ -53,8 +55,6 @@ final class IdentificationDocumentsPolicy implements IPolicyDefinitionProvider {
 					}
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {

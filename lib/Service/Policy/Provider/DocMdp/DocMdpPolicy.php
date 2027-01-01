@@ -37,6 +37,8 @@ final class DocMdpPolicy implements IPolicyDefinitionProvider {
 					DocMdpLevel::CERTIFIED_FORM_FILLING->value,
 					DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS->value,
 				],
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 				normalizer: static function (mixed $rawValue): mixed {
 					if ($rawValue instanceof DocMdpLevel) {
 						return $rawValue->value;
@@ -53,8 +55,6 @@ final class DocMdpPolicy implements IPolicyDefinitionProvider {
 					return $rawValue;
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

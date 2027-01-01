@@ -208,7 +208,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private function context(string $pdf): SigningContextDto {
 		return new SigningContextDto(new PdfContentDto($pdf), new SigningOptionsDto(
 			metadata: new SignatureMetadataDto(actor: new SignatureActorDto(name: 'Synthetic external signer')),
-			signatureProfile: SignatureProfile::PdfBasic, useDefaultAppearance: false,
+			useDefaultAppearance: false, signatureProfile: SignatureProfile::PdfBasic,
 		), new SigningCertificateDto($this->certificate));
 	}
 

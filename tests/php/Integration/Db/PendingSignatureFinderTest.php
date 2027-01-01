@@ -132,7 +132,7 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 	#[DataProvider('provideLimits')]
 	public function testReturnsTheNewestDocumentsUpToTheLimit(int $limit, array $expected): void {
 		foreach (['2026-01-01' => self::ME, '2026-01-02' => self::ME, '2026-01-03' => self::OTHER] as $date => $signer) {
-			$this->insertDocument([$signer], date: $date, owner: 'alice');
+			$this->insertDocument([$signer], owner: 'alice', date: $date);
 		}
 
 		$dates = array_map(

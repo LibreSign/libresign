@@ -35,6 +35,8 @@ final class SignerIpGeolocationPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: SignerIpGeolocationPolicyValue::defaults(),
 				allowedValues: static fn (): array => [],
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 				normalizer: static fn (mixed $rawValue): array => SignerIpGeolocationPolicyValue::normalize($rawValue),
 				validator: static function (mixed $value): void {
 					if (!is_array($value)) {
@@ -48,13 +50,6 @@ final class SignerIpGeolocationPolicy implements IPolicyDefinitionProvider {
 					}
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
-				supportedScopes: [
-					PolicySpec::SCOPE_SYSTEM,
-					PolicySpec::SCOPE_GROUP,
-					PolicySpec::SCOPE_USER,
-				],
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 
@@ -106,6 +101,11 @@ final class SignerIpGeolocationPolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
+				supportedScopes: [
+					PolicySpec::SCOPE_SYSTEM,
+					PolicySpec::SCOPE_GROUP,
+					PolicySpec::SCOPE_USER,
+				],
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

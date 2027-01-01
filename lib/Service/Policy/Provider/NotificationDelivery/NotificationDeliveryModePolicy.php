@@ -34,6 +34,8 @@ final class NotificationDeliveryModePolicy implements IPolicyDefinitionProvider 
 			key: self::KEY,
 			defaultSystemValue: self::MODE_SYNC,
 			allowedValues: [self::MODE_SYNC, self::MODE_ASYNC],
+			supportsRequestOverride: false,
+			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 			normalizer: static fn (mixed $raw): string => strtolower(trim((string)$raw)),
 			validator: static function (mixed $value): void {
 				if (!in_array($value, [self::MODE_SYNC, self::MODE_ASYNC], true)) {
@@ -42,8 +44,6 @@ final class NotificationDeliveryModePolicy implements IPolicyDefinitionProvider 
 			},
 			appConfigKey: self::KEY,
 			supportsUserPreference: false,
-			supportsRequestOverride: false,
-			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 			supportedScopes: [PolicySpec::SCOPE_SYSTEM],
 		);
 	}
