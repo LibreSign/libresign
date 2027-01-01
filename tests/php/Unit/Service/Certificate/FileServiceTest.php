@@ -18,12 +18,12 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class FileServiceTest extends TestCase {
+final class FileServiceTest extends TestCase {
 	private FileService $service;
 	private CertificateEngineFactory&MockObject $engineFactory;
 	private LoggerInterface&MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->engineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->service = new FileService($this->engineFactory, $this->logger);
@@ -55,7 +55,7 @@ class FileServiceTest extends TestCase {
 			->expects($this->never())
 			->method('debug');
 
-		$result = $this->service->$methodName($instanceId, $generation, $engineType);
+		$result = $this->service->{$methodName}($instanceId, $generation, $engineType);
 		$this->assertEquals('', $result);
 	}
 
@@ -90,7 +90,7 @@ class FileServiceTest extends TestCase {
 			->expects($this->never())
 			->method('debug');
 
-		$result = $this->service->$methodName('instance-1', 1, CertificateEngineType::OpenSSL);
+		$result = $this->service->{$methodName}('instance-1', 1, CertificateEngineType::OpenSSL);
 		$this->assertSame($expectedContent, $result);
 	}
 
@@ -138,14 +138,18 @@ class FileServiceTest extends TestCase {
 			->method('debug')
 			->with(
 				'Failed to load certificate file',
-				$this->callback(fn (array $context): bool => $context['instanceId'] === 'instance-1'
-						&& $context['generation'] === 1
-						&& $context['engineType'] === $engineType->value
-						&& isset($context['error']))
+				$this->callback(function (array $context) use ($engineType): bool {
+					$this->assertSame('instance-1', $context['instanceId']);
+					$this->assertSame(1, $context['generation']);
+					$this->assertSame($engineType->value, $context['engineType']);
+					$this->assertArrayHasKey('error', $context);
+					$this->assertNotNull($context['error']);
+					return true;
+				})
 			);
 
 		$result = $this->service->getRootCertificateByGeneration('instance-1', 1, $engineType);
-		$this->assertEquals('', $result);
+		$this->assertSame('', $result);
 	}
 
 	#[DataProvider('engineTypeScenarios')]

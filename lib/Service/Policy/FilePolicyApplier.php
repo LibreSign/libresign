@@ -11,8 +11,10 @@ namespace OCA\Libresign\Service\Policy;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Service\FileService;
+use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\Policy\Contract\IFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Provider\PolicyProviders;
+use OCA\Libresign\Service\Policy\Provider\Signature\FilePolicy\SignatureFlowFilePolicyApplier;
 use OCP\IL10N;
 
 class FilePolicyApplier {
@@ -40,10 +42,26 @@ class FilePolicyApplier {
 	/**
 	 * Re-evaluate and persist signing-critical file policies on an existing file.
 	 * Use this when updating a file located by UUID.
+	 *
+	 * Once the request is frozen every policy takes part, so that none of them
+	 * silently ignores a value that differs from the stored one.
 	 */
 	public function syncCoreFlowPolicies(FileEntity $file, array $data): void {
+		$isFrozen = FileStatusService::isPolicySnapshotFrozen($file, $this->fileMapper->findEnvelope($file));
 		foreach ($this->appliers as $applier) {
-			if ($applier->supportsCoreFlowSync()) {
+			if ($isFrozen || $applier->supportsCoreFlowSync()) {
+				$applier->sync($file, $data);
+			}
+		}
+	}
+
+	/**
+	 * Resolve only the signing order policy of a file. A new envelope needs it
+	 * before its signers are added; its other policies live on its documents.
+	 */
+	public function syncSignatureFlow(FileEntity $file, array $data): void {
+		foreach ($this->appliers as $applier) {
+			if ($applier instanceof SignatureFlowFilePolicyApplier) {
 				$applier->sync($file, $data);
 			}
 		}
@@ -79,8 +97,6 @@ class FilePolicyApplier {
 
 			$discoveredApplierClasses[$applierClass] = true;
 
-			// The file mapper is an optional extra: an applier that needs it declares
-			// a fourth constructor parameter, every other applier simply ignores it.
 			$instance = new $applierClass($this->policyService, $this->fileService, $this->l10n, $this->fileMapper);
 			if (!$instance instanceof IFilePolicyApplier) {
 				continue;

@@ -8,14 +8,10 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\IdentifyMethod;
 
-use OCA\Libresign\Db\FileElementMapper;
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
+use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\EmailToken;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
-use OCA\Libresign\Service\SessionService;
-use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Files\IRootFolder;
 use OCP\IUser;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
@@ -28,11 +24,6 @@ class Email extends AbstractIdentifyMethod {
 	public string $defaultSignatureMethod = ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN;
 	public function __construct(
 		protected IdentifyService $identifyService,
-		IdentifyMethodMapper $identifyMethodMapper,
-		IRootFolder $root,
-		ITimeFactory $timeFactory,
-		SessionService $sessionService,
-		FileElementMapper $fileElementMapper,
 		private IUserSession $userSession,
 		private LoggerInterface $logger,
 	) {
@@ -101,7 +92,6 @@ class Email extends AbstractIdentifyMethod {
 		if (!$signer) {
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_CREATE_ACCOUNT,
-				'settings' => ['accountHash' => md5($email)],
 				// TRANSLATORS Message inviting a guest signer identified by email to create a Nextcloud account before signing.
 				'message' => $this->identifyService->getL10n()->t('You need to create an account to sign this file.'),
 			]));
@@ -195,6 +185,8 @@ class Email extends AbstractIdentifyMethod {
 	public function validateToCreateAccount(string $value): void {
 		$this->throwIfInvalidEmail();
 		$this->throwIfNotAllowedToCreateAccount();
+		// The signing link can be forwarded: only who reads the mailbox can own an account with this email.
+		$this->throwIfInvalidToken();
 		if ($this->identifyService->getUserManager()->userExists($value)) {
 			// TRANSLATORS Error shown when creating a guest account for signing and that email is already registered.
 			throw new LibresignException($this->identifyService->getL10n()->t('User already exists'));
@@ -203,6 +195,18 @@ class Email extends AbstractIdentifyMethod {
 			// TRANSLATORS Error shown when the logged-in user tries to sign a document that was not requested for them.
 			throw new LibresignException($this->identifyService->getL10n()->t('This is not your file'));
 		}
+	}
+
+	public function requestCodeToCreateAccount(): void {
+		$this->throwIfInvalidEmail();
+		$this->throwIfNotAllowedToCreateAccount();
+		$this->throwIfMaximumValidityExpired();
+		$this->throwIfFileNotFound();
+		$this->throwIfAlreadySigned();
+		/** @var EmailToken $emailToken */
+		$emailToken = $this->getEmptyInstanceOfSignatureMethodByName(ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN);
+		$emailToken->setEntity($this->getEntity());
+		$emailToken->requestCode();
 	}
 
 	private function throwIfNotAllowedToCreateAccount(): void {
@@ -225,7 +229,7 @@ class Email extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function getSettings(): array {
-		if (!empty($this->settings)) {
+		if ($this->settings !== []) {
 			return $this->settings;
 		}
 		$this->settings = parent::getSettingsFromDatabase(

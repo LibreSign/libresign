@@ -83,13 +83,13 @@ abstract class CachedQBMapper extends QBMapper {
 	}
 
 	protected function cacheSet(string $key, mixed $value): void {
-		if ($this->cache) {
+		if ($this->cache instanceof ICache) {
 			$this->cache->set($this->cacheKey($key), $value, $this->cacheTtl);
 		}
 	}
 
 	protected function cacheRemove(string $key): void {
-		if ($this->cache) {
+		if ($this->cache instanceof ICache) {
 			$this->cache->remove($this->cacheKey($key));
 		}
 	}

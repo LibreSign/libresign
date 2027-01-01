@@ -41,13 +41,18 @@ describe('external signing policy rule editor', () => {
 		expect(createExternalSigningAdminOcsAdapter).toHaveBeenCalledWith()
 	})
 
-	it.each(['group', 'user'])('only allows or denies external signing in a %s rule', editorScope => {
+	it.each(['group', 'user'])('only allows or denies external signing in a %s rule', (editorScope) => {
 		const editor = mountEditor({ editorScope })
 		expect(editor.find('.integrations-admin').exists()).toBe(false)
 		expect(editor.text()).toContain('Signing services are shared by the whole instance')
 		expect(editor.text()).toContain('managed by system administrators')
 		expect(editor.text()).not.toContain('Manage them')
 		expect(createExternalSigningAdminOcsAdapter).not.toHaveBeenCalled()
+	})
+
+	it('explains that the rule follows the account that sent the signature request', () => {
+		const editor = mountEditor({ editorScope: 'group' })
+		expect(editor.text()).toContain('signature requests sent by the selected accounts or groups')
 	})
 
 	it('emits the allow/deny value', async () => {

@@ -15,7 +15,7 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCP\IUser;
 use PHPUnit\Framework\TestCase;
 
-class FileResponseOptionsTest extends TestCase {
+final class FileResponseOptionsTest extends TestCase {
 	private FileResponseOptions $options;
 
 	protected function setUp(): void {
@@ -37,7 +37,7 @@ class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testDefaultHostIsEmptyString(): void {
-		$this->assertEquals('', $this->options->getHost());
+		$this->assertSame('', $this->options->getHost());
 	}
 
 	public function testCanSetShowSigners(): void {
@@ -49,19 +49,19 @@ class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testCanSetMe(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$this->options->setMe($user);
 		$this->assertSame($user, $this->options->getMe());
 	}
 
 	public function testCanSetIdentifyMethodId(): void {
 		$this->options->setIdentifyMethodId(42);
-		$this->assertEquals(42, $this->options->getIdentifyMethodId());
+		$this->assertSame(42, $this->options->getIdentifyMethodId());
 	}
 
 	public function testCanSetHost(): void {
 		$this->options->setHost('localhost');
-		$this->assertEquals('localhost', $this->options->getHost());
+		$this->assertSame('localhost', $this->options->getHost());
 	}
 
 	public function testReturnsSelfForChaining(): void {
@@ -70,7 +70,7 @@ class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testCanChainMultipleOptions(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$this->options
 			->showSigners(true)
 			->showSettings(true)
@@ -80,7 +80,7 @@ class FileResponseOptionsTest extends TestCase {
 		$this->assertTrue($this->options->isShowSigners());
 		$this->assertTrue($this->options->isShowSettings());
 		$this->assertSame($user, $this->options->getMe());
-		$this->assertEquals('example.com', $this->options->getHost());
+		$this->assertSame('example.com', $this->options->getHost());
 	}
 
 	public function testDefaultSignRequestIsNull(): void {
@@ -88,14 +88,14 @@ class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testCanSetSignRequest(): void {
-		$signRequest = $this->createMock(SignRequest::class);
+		$signRequest = $this->createStub(SignRequest::class);
 		$result = $this->options->setSignRequest($signRequest);
 		$this->assertSame($signRequest, $this->options->getSignRequest());
 		$this->assertSame($this->options, $result);
 	}
 
 	public function testCanSetSignRequestToNull(): void {
-		$signRequest = $this->createMock(SignRequest::class);
+		$signRequest = $this->createStub(SignRequest::class);
 		$this->options->setSignRequest($signRequest);
 		$this->options->setSignRequest(null);
 		$this->assertNull($this->options->getSignRequest());

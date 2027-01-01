@@ -15,6 +15,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Policy\RequestSignAuthorizationService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\IL10N;
 use OCP\IUser;
@@ -59,6 +60,19 @@ class SigningRequestValidator {
 			$statusText = $this->fileMapper->getTextOfStatus($file->getStatus());
 			throw new LibresignException($this->l10n->t('This file cannot be signed. Invalid status: %s', $statusText));
 		}
+		$this->validateEnvelopeWasNotDeleted($file);
+	}
+
+	private function validateEnvelopeWasNotDeleted(File $file): void {
+		if (!$file->hasParent()) {
+			return;
+		}
+		try {
+			$this->fileMapper->getById($file->getParentFileId());
+		} catch (DoesNotExistException $e) {
+			// TRANSLATORS Error shown when someone tries to sign a document of an envelope that was deleted.
+			throw new LibresignException($this->l10n->t('This document cannot be signed because its envelope was deleted.'), 0, $e);
+		}
 	}
 
 	public function canRequestSign(IUser $user): void {
@@ -80,6 +94,9 @@ class SigningRequestValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateFileStatus(array $data): void {
 		if (!array_key_exists('status', $data)) {
 			return;
@@ -107,6 +124,9 @@ class SigningRequestValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateExistingFile(array $data): void {
 		if (isset($data['uuid'])) {
 			$this->validateFileUuid($data);
@@ -125,11 +145,14 @@ class SigningRequestValidator {
 		throw new LibresignException($this->l10n->t('Please provide either UUID or File object'));
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateFileUuid(array $data): void {
 		try {
 			$this->fileMapper->getByUuid($data['uuid']);
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('Invalid UUID file'));
+		} catch (\Throwable $e) {
+			throw new LibresignException($this->l10n->t('Invalid UUID file'), previous: $e);
 		}
 	}
 

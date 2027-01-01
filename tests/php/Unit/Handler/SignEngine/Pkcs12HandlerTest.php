@@ -12,7 +12,6 @@ use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
@@ -32,7 +31,7 @@ use Psr\Log\LoggerInterface;
 final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService&MockObject $folderService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->folderService = $this->createMock(FolderService::class);
 	}
@@ -40,15 +39,14 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getHandler(?CertificateEngineFactory $factory = null, ?IAppConfig $appConfig = null): Pkcs12Handler {
 		return new Pkcs12Handler(
 			$this->folderService,
-			$appConfig ?? $this->createMock(IAppConfig::class),
-			$factory ?? $this->createMock(CertificateEngineFactory::class),
-			$this->createMock(IL10N::class),
-			$this->createMock(FooterHandler::class),
-			$this->createMock(LoggerInterface::class),
-			$this->createMock(CaIdentifierService::class),
-			$this->createMock(DocMdpHandler::class),
-			$this->createMock(CrlService::class),
-			$this->createMock(PdfSignatureValidationService::class),
+			$appConfig ?? $this->createStub(IAppConfig::class),
+			$factory ?? $this->createStub(CertificateEngineFactory::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(LoggerInterface::class),
+			$this->createStub(CaIdentifierService::class),
+			$this->createStub(DocMdpHandler::class),
+			$this->createStub(CrlService::class),
+			$this->createStub(PdfSignatureValidationService::class),
 		);
 	}
 
@@ -136,7 +134,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		});
 		$handler = $this->getHandler($factory, $appConfig);
 		(new \ReflectionProperty(Pkcs12Handler::class, $property))->setValue($handler, $engine);
-		$handler->setInputFile($this->createMock(File::class))
+		$handler->setInputFile($this->createStub(File::class))
 			->setCertificate('legacy-pfx')
 			->setPassword(' password $\'" ');
 		$this->assertSame(['subject' => ['CN' => 'Synthetic signer']], $handler->readCertificate());
@@ -178,14 +176,13 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$handler = new Pkcs12Handler(
 			$this->folderService,
 			$appConfig,
-			$this->createMock(CertificateEngineFactory::class),
-			$this->createMock(IL10N::class),
-			$this->createMock(FooterHandler::class),
-			$this->createMock(LoggerInterface::class),
-			$this->createMock(CaIdentifierService::class),
-			$this->createMock(DocMdpHandler::class),
-			$this->createMock(CrlService::class),
-			$this->createMock(PdfSignatureValidationService::class),
+			$this->createStub(CertificateEngineFactory::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(LoggerInterface::class),
+			$this->createStub(CaIdentifierService::class),
+			$this->createStub(DocMdpHandler::class),
+			$this->createStub(CrlService::class),
+			$this->createStub(PdfSignatureValidationService::class),
 		);
 		$engine = $this->getMockBuilder(PhpNativeHandler::class)
 			->disableOriginalConstructor()
@@ -194,7 +191,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine->method('getSignedContent')->willReturn('signed');
 		(new \ReflectionProperty(Pkcs12Handler::class, 'phpNativeHandler'))->setValue($handler, $engine);
 
-		$handler->setInputFile($this->createMock(File::class));
+		$handler->setInputFile($this->createStub(File::class));
 		$handler->setDocMdpLevel(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED);
 		$handler->sign();
 

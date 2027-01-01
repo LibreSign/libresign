@@ -26,12 +26,11 @@ use OCP\IDateTimeFormatter;
 use OCP\ITempManager;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataTestCase {
 	private IConfig $config;
 	private IAppConfig $appConfig;
@@ -46,7 +45,6 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 	private CrlRevocationChecker&MockObject $crlRevocationChecker;
 	private PolicyService&MockObject $policyService;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->config = \OCP\Server::get(IConfig::class);
@@ -347,7 +345,7 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 
 		$instance->setEngine($engine);
 
-		$this->assertEquals($engine, $instance->getEngine());
+		$this->assertSame($engine, $instance->getEngine());
 	}
 
 	#[DataProvider('dataProviderIdentifyMethodsNoneEngine')]
@@ -517,7 +515,7 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		foreach ($certificateData as $setter => $value) {
 			$method = 'set' . ucfirst((string)$setter);
 			if (method_exists($instance, $method)) {
-				$instance->$method($value);
+				$instance->{$method}($value);
 			}
 		}
 

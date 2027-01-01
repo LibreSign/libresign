@@ -23,7 +23,7 @@ use OCP\Migration\SimpleMigrationStep;
  * Never rewrite policy values, lazy flags or non-type bits (e.g. sensitivity).
  */
 final class Version19004Date20261027180000 extends SimpleMigrationStep {
-	private const EXPECTED_TYPES = [
+	private const array EXPECTED_TYPES = [
 		'add_footer' => IAppConfig::VALUE_STRING,
 		'identification_documents' => IAppConfig::VALUE_ARRAY,
 		'groups_request_sign' => IAppConfig::VALUE_STRING,
@@ -36,7 +36,7 @@ final class Version19004Date20261027180000 extends SimpleMigrationStep {
 		| IAppConfig::VALUE_BOOL
 		| IAppConfig::VALUE_ARRAY;
 
-	private const MAX_CONCURRENT_RETRIES = 3;
+	private const int MAX_CONCURRENT_RETRIES = 3;
 
 	public function __construct(
 		private IDBConnection $connection,

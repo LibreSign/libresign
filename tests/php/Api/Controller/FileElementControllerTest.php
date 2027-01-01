@@ -10,15 +10,16 @@ namespace OCA\Libresign\Tests\Api\Controller;
 
 use DateTime;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Depends;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @internal
- * @group DB
  */
+#[Group('DB')]
 final class FileElementControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPostSuccess():array {
 		$user = $this->createAccount('username', 'password');
 		$user->setEMailAddress('person@test.coop');
@@ -67,11 +68,9 @@ final class FileElementControllerTest extends ApiTestCase {
 		];
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 * @depends testPostSuccess
-	 */
-	public function testPatchSuccess($params):array {
+	#[RunInSeparateProcess]
+	#[Depends('testPostSuccess')]
+	public function testPatchSuccess(array $params):array {
 		$this->createAccount('username', 'password');
 		extract($params);
 		$signers = $this->getSignersFromFileId($file->getId());
@@ -103,11 +102,9 @@ final class FileElementControllerTest extends ApiTestCase {
 		];
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 * @depends testPostSuccess
-	 * @depends testPatchSuccess
-	 */
+	#[RunInSeparateProcess]
+	#[Depends('testPostSuccess')]
+	#[Depends('testPatchSuccess')]
 	public function testDeleteSuccess($params):void {
 		$this->createAccount('username', 'password');
 		extract($params);

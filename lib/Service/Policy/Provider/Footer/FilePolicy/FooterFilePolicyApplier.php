@@ -23,6 +23,11 @@ class FooterFilePolicyApplier extends AbstractFilePolicyApplier {
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$requestOverrides = $this->getOverrides($data);
+		if ($this->inheritFrozenEnvelopeSnapshot($file, FooterPolicy::KEY)) {
+			$this->assertFrozenFooterIsKept($file, $requestOverrides);
+			return;
+		}
+
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
 			? $this->policyService->resolveForUser(FooterPolicy::KEY, $user, $requestOverrides)
@@ -87,8 +92,7 @@ class FooterFilePolicyApplier extends AbstractFilePolicyApplier {
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change the footer stamped on the signed document after the signing flow already started.
-			$this->l10n?->t('The footer cannot be changed after the signing flow has started.')
-				?? 'The footer cannot be changed after the signing flow has started.',
+			$this->l10n->t('The footer cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}

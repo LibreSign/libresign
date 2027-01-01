@@ -79,7 +79,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private ISetupManager&MockObject $setupManager;
 	private IUserManager&MockObject $userManager;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->root = $this->createMock(IRootFolder::class);
 		$this->appDataFactory = $this->createMock(IAppDataFactory::class);
@@ -105,7 +105,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetUserFolderReturnsNextcloudUserFolder(): void {
-		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder = $this->createStub(IUserFolder::class);
 		$this->root
 			->expects($this->once())
 			->method('getUserFolder')
@@ -157,7 +157,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testGetCreatableFolderByIdReturnsNullWithoutCreatableFolder(): void {
 		$userFolder = $this->createMock(IUserFolder::class);
-		$file = $this->createMock(\OCP\Files\File::class);
+		$file = $this->createStub(\OCP\Files\File::class);
 		$folder = $this->createMock(Folder::class);
 		$folder->method('isCreatable')->willReturn(false);
 		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
@@ -206,7 +206,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetContainerFolderAsUnauthenticatedWhenUserIdIsInvalid():void {
-		$folder = $this->createMock(\OCP\Files\Folder::class);
+		$folder = $this->createStub(\OCP\Files\Folder::class);
 		$fakeFolder = new FakeFolder();
 		$fakeFolder->folder = $folder;
 		$appData = $this->createMock(IAppData::class);
@@ -220,7 +220,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testGuestSignatureStorageDoesNotUseOrChangeTheDocumentOwnerContext(): void {
 		$container = $this->createMock(Folder::class);
-		$expected = $this->createMock(Folder::class);
+		$expected = $this->createStub(Folder::class);
 		$container->method('getOrCreateFolder')->with('unauthenticated')->willReturn($expected);
 		$fakeFolder = new FakeFolder();
 		$fakeFolder->folder = $container;
@@ -587,7 +587,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->appConfig->method('getUserValue')->willReturn('/LibreSign');
 		$this->groupManager->method('isInGroup')->willReturn(false);
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$this->userManager->method('get')->willReturn($user);
 		$this->setupManager->method('isSetupComplete')->willReturn(true);
 
@@ -612,7 +612,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user->method('getUID')->willReturn('user1');
 
 		$mockUserFolder = $this->createMock(Folder::class);
-		$mockNewFolder = $this->createMock(Folder::class);
+		$mockNewFolder = $this->createStub(Folder::class);
 
 		$mockUserFolder->expects($this->once())
 			->method('newFolder')
@@ -633,7 +633,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetUserRootFolderReturnsUserFolder(): void {
-		$mockUserFolder = $this->createMock(IUserFolder::class);
+		$mockUserFolder = $this->createStub(IUserFolder::class);
 		$this->root->expects($this->once())
 			->method('getUserFolder')
 			->with('171')
@@ -715,7 +715,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->root->method('getUserFolder')->willReturn($mockUserFolder);
 
 		$existingFolder = $this->createMock(Folder::class);
-		$existingFile = $this->createMock(\OCP\Files\File::class);
+		$existingFile = $this->createStub(\OCP\Files\File::class);
 		$existingFolder->method('getDirectoryListing')->willReturn([$existingFile]);
 
 		$mockUserFolder->method('get')

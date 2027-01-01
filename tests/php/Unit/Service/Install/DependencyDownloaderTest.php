@@ -20,14 +20,13 @@ use Psr\Log\LoggerInterface;
 
 final class DependencyDownloaderTest extends TestCase {
 	private IClientService&MockObject $clientService;
-	private LoggerInterface&MockObject $logger;
 	private DependencyDownloader $downloader;
 
 	#[\Override]
 	protected function setUp(): void {
 		$this->clientService = $this->createMock(IClientService::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->downloader = new DependencyDownloader($this->clientService, $this->logger);
+		$logger = $this->createStub(LoggerInterface::class);
+		$this->downloader = new DependencyDownloader($this->clientService, $logger);
 		vfsStream::setup('download');
 	}
 
@@ -53,7 +52,7 @@ final class DependencyDownloaderTest extends TestCase {
 
 	public function testDownloadFailsWhenExpectedFileWasNotCreated(): void {
 		$client = $this->createMock(IClient::class);
-		$client->method('get')->willReturn($this->createMock(IResponse::class));
+		$client->method('get')->willReturn($this->createStub(IResponse::class));
 		$this->clientService->method('newClient')->willReturn($client);
 
 		$this->expectException(LibresignException::class);
@@ -71,7 +70,7 @@ final class DependencyDownloaderTest extends TestCase {
 		file_put_contents($path, 'content');
 
 		$client = $this->createMock(IClient::class);
-		$client->method('get')->willReturn($this->createMock(IResponse::class));
+		$client->method('get')->willReturn($this->createStub(IResponse::class));
 		$this->clientService->method('newClient')->willReturn($client);
 
 		$this->expectException(LibresignException::class);

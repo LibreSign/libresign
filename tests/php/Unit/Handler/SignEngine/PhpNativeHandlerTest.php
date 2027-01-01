@@ -40,8 +40,7 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private PolicyService&MockObject $policyService;
 
-	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->docMdpConfigService = $this->createMock(DocMdpConfigService::class);
@@ -199,6 +198,31 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				'http://tsa.example.com', 'basic', '', '',
 				false, 'http://tsa.example.com', null, null,
 			],
+		];
+	}
+
+	#[DataProvider('providerTimestampPolicyOid')]
+	public function testBuildTimestampOptionsAsksForTheConfiguredPolicy(string $configured, ?string $expected): void {
+		$this->appConfig->setValueString(
+			Application::APP_ID,
+			TsaPolicy::SYSTEM_APP_CONFIG_KEY,
+			json_encode([
+				'url' => 'http://tsa.example.com',
+				'policy_oid' => $configured,
+			], JSON_THROW_ON_ERROR),
+		);
+
+		$result = $this->callPrivateMethod($this->getHandler(), 'buildTimestampOptions');
+
+		$this->assertInstanceOf(TimestampOptionsDto::class, $result);
+		$this->assertSame($expected, $result->policyOid);
+	}
+
+	public static function providerTimestampPolicyOid(): array {
+		return [
+			'the authority chooses when none is configured' => ['', null],
+			'the configured one' => ['1.2.3.4.1', '1.2.3.4.1'],
+			'an invalid one saved by an earlier version is ignored' => ['3.1', null],
 		];
 	}
 

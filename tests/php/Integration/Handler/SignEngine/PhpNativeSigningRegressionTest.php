@@ -20,6 +20,9 @@ use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
 use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
+use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\SignatureHashAlgorithm\SignatureHashAlgorithmPolicy;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\SigningAttemptGuard;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
@@ -30,6 +33,7 @@ use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\L10N\IFactory as IL10NFactory;
 use OCP\Lock\ILockingProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -86,19 +90,18 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$this->handler = $this->createHandler(\OCP\Server::get(DocMdpConfigService::class));
 	}
 
-	private function createHandler(DocMdpConfigService $docMdpConfigService): PhpNativeHandler {
+	private function createHandler(DocMdpConfigService $docMdpConfigService, ?PolicyService $policyService = null): PhpNativeHandler {
 		return new PhpNativeHandler(
 			$this->appConfig,
 			$docMdpConfigService,
 			\OCP\Server::get(\OCA\Libresign\Service\SignatureTextService::class),
 			\OCP\Server::get(\OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder::class),
 			\OCP\Server::get(\OCA\Libresign\Service\SignatureBackgroundService::class),
-			\OCP\Server::get(\OCA\Libresign\Service\Policy\PolicyService::class),
+			$policyService ?? \OCP\Server::get(PolicyService::class),
 			$this->certificateEngineFactory,
 		);
 	}
 
-	#[\Override]
 	public function tearDown(): void {
 		// A test may throw during signing. Fixtures must always be removed.
 		foreach ($this->testSignRequests as $request) {
@@ -170,6 +173,81 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$this->assertStringStartsWith('%PDF', $signed);
 
 		$this->assertCryptographicallyValid($signed, 1);
+	}
+
+	#[DataProvider('hashAlgorithms')]
+	public function testSignsWithTheHashAlgorithmOfThePolicy(string $configured, string $expectedOid): void {
+		$policyService = $this->createMock(PolicyService::class);
+		$policyService->method('resolve')->willReturnCallback(static fn (string $key): ResolvedPolicy => (new ResolvedPolicy())
+			->setPolicyKey($key)
+			->setEffectiveValue($key === SignatureHashAlgorithmPolicy::KEY ? $configured : null));
+		$identity = $this->generatePkcs12('rsa');
+
+		$signed = $this->createHandler(\OCP\Server::get(DocMdpConfigService::class), $policyService)
+			->setInputFile($this->fileNode($this->simplePdf()))
+			->setCertificate($identity['pfx'])
+			->setPassword($identity['password'])
+			->getSignedContent();
+
+		$this->assertCryptographicallyValid($signed, 1);
+		// digestAlgorithms, the first set of the signature, comes right before the content type.
+		$beforeContent = strstr(bin2hex($this->extractSignatures($signed)[0]['cms']), '06092a864886f70d010701', true);
+		$this->assertIsString($beforeContent);
+		$this->assertStringContainsString($expectedOid, $beforeContent);
+	}
+
+	/** @return array<string, array{string, string}> */
+	public static function hashAlgorithms(): array {
+		return [
+			'SHA1' => ['SHA1', '06052b0e03021a'],
+			'SHA256' => ['SHA256', '0609608648016503040201'],
+			'SHA384' => ['SHA384', '0609608648016503040202'],
+			'SHA512' => ['SHA512', '0609608648016503040203'],
+			'RIPEMD160 is not supported by the library' => ['RIPEMD160', '0609608648016503040201'],
+		];
+	}
+
+	/**
+	 * Whoever issues the certificate chooses the name, so it can't change
+	 * anything else in the signature.
+	 */
+	#[DataProvider('signerNames')]
+	public function testSignerNameIsOnlyTextInTheSignature(string $name): void {
+		$identity = $this->generatePkcs12('rsa');
+		$this->handler
+			->setInputFile($this->fileNode($this->simplePdf()))
+			->setCertificate($identity['pfx'])
+			->setPassword($identity['password'])
+			->setSignatureParams(['SignerCommonName' => $name, 'SignerEmail' => $name]);
+
+		$signed = $this->handler->getSignedContent();
+
+		$this->assertCryptographicallyValid($signed, 1);
+		foreach (['Name', 'ContactInfo'] as $key) {
+			$this->assertSame($name, $this->readLiteralString($signed, $key));
+		}
+	}
+
+	public static function signerNames(): array {
+		return [
+			'plain name' => ['Ada Lovelace'],
+			'accents' => ['José Conceição'],
+			'balanced parentheses' => ['Ada (Lovelace)'],
+			'closes the string' => ['Ada) /Reason (Forged) /X (y'],
+			'only opens a string' => ['Ada (Lovelace'],
+			'ends with a backslash' => ['Ada \\'],
+			'starts as a PDF name' => ['/Ada Lovelace'],
+			'closes the dictionary' => ['Ada) >> endobj'],
+			'line break' => ["Ada\nLovelace"],
+		];
+	}
+
+	/** Reads a string that has every delimiter escaped, null when there is none. */
+	private function readLiteralString(string $pdf, string $key): ?string {
+		if (preg_match('~/' . $key . '\s*\(((?:[^()\\\\]|\\\\[0-7]{3})*)\)\s*(?:/|>>)~', $pdf, $match) !== 1) {
+			return null;
+		}
+		return stripcslashes($match[1]);
 	}
 
 	/**
@@ -299,7 +377,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$pdfPath = $this->tempPath('');
 
 		try {
-			$guard->execute($args, '12345', function () use ($pdfPath): void {
+			$guard->execute($args, '12345', function () use ($pdfPath): never {
 				file_put_contents($pdfPath, $this->handler->getSignedContent());
 				throw new \RuntimeException('Simulated interruption after writing PDF');
 			});
@@ -342,7 +420,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 			\OCP\Server::get(SignRequestMapper::class),
 			\OCP\Server::get(ILockingProvider::class),
 			\OCP\Server::get(IJobList::class),
-			$this->createMock(SignRequestErrorReporter::class),
+			$this->createStub(SignRequestErrorReporter::class),
 			$this->logger,
 		);
 	}
@@ -351,7 +429,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$validationService = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$temp = tmpfile();
 		$this->assertNotFalse($temp);
@@ -362,8 +439,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$entries = $validationService->validateFromResource($temp);
 		$this->assertCount($expectedSignatureCount, $entries, 'the validator must see every signature');
 		foreach ($entries as $index => $entry) {
-			$this->assertSame(
-				true,
+			$this->assertTrue(
 				$entry['signatureValidation']['isValid'] ?? null,
 				"signature #$index must be cryptographically valid per LibreSign's validation service"
 				. ' (failure reason: ' . ($entry['signatureValidation']['reason'] ?? 'n/a') . ')',

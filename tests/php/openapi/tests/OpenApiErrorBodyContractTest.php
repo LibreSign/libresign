@@ -22,9 +22,9 @@ use PHPUnit\Framework\TestCase;
  * would type a body that is not the only one sent.
  */
 final class OpenApiErrorBodyContractTest extends TestCase {
-	private const BASE = '/ocs/v2.php/apps/libresign/api/{apiVersion}/';
-	private const MESSAGE = '#/components/schemas/MessageResponse';
-	private const ACTION_ERROR = '#/components/schemas/ActionErrorResponse';
+	private const string BASE = '/ocs/v2.php/apps/libresign/api/{apiVersion}/';
+	private const string MESSAGE = '#/components/schemas/MessageResponse';
+	private const string ACTION_ERROR = '#/components/schemas/ActionErrorResponse';
 
 	public static function specificationProvider(): array {
 		return [
@@ -159,6 +159,9 @@ final class OpenApiErrorBodyContractTest extends TestCase {
 		return $operation['responses'][$status]['content']['application/json']['schema']['properties']['ocs']['properties']['data'] ?? [];
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 */
 	private function load(string $file): array {
 		$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
 		self::assertNotFalse($source);

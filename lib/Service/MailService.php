@@ -18,7 +18,6 @@ use OCA\Libresign\Exception\NotificationPreparationException;
 use OCA\Libresign\Service\IdDoc\IdDocRejectionEmailTemplateBuilder;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\MailSenderStrategy\MailSenderStrategyPolicy;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -33,8 +32,7 @@ use OCP\Mail\Provider\IService;
 use Psr\Log\LoggerInterface;
 
 class MailService {
-	/** @var array */
-	private $files = [];
+	private array $files = [];
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -42,7 +40,6 @@ class MailService {
 		private FileMapper $fileMapper,
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
-		IAppConfig $appConfig,
 		private PolicyService $policyService,
 		private IMailProviderManager $mailProviderManager,
 		private IUserManager $userManager,
@@ -286,7 +283,7 @@ class MailService {
 				->setSubject($emailTemplate->renderSubject())
 				->setBodyHtml($emailTemplate->renderHtml())
 				->setBodyPlain($emailTemplate->renderText());
-		} catch (\Exception $e) {
+		} catch (\Exception) {
 			$this->logger->warning('Requester mail could not be prepared; using the system mailer');
 			return false;
 		}
@@ -431,7 +428,7 @@ class MailService {
 			$this->sendAndCheck($message);
 		} catch (\Exception $e) {
 			$this->logger->error('Mail with code to sign document could not be sent: ' . $e->getMessage());
-			throw new LibresignException('Mail with code to sign document could not be sent', 1);
+			throw new LibresignException('Mail with code to sign document could not be sent', 1, $e);
 		}
 	}
 }

@@ -31,7 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class IdDocsControllerTest extends TestCase {
+final class IdDocsControllerTest extends TestCase {
 	public static function uploadErrors(): array {
 		$genericError = ['file' => null, 'type' => 'danger', 'message' => 'Unable to upload identification document.'];
 		return [
@@ -112,13 +112,13 @@ class IdDocsControllerTest extends TestCase {
 		$l10n->method('t')->willReturnArgument(0);
 
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
 			$l10n,
 			$service,
 			$this->newRejectionService(),
 			$session,
-			$this->createMock(IdentityDocumentValidator::class),
+			$this->createStub(IdentityDocumentValidator::class),
 			$logger,
 		);
 
@@ -139,13 +139,13 @@ class IdDocsControllerTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 		return new IdDocRejectionService(
-			$policy ?? $this->createMock(IdDocsPolicyService::class),
-			$documents ?? $this->createMock(IdDocsMapper::class),
-			$files ?? $this->createMock(FileMapper::class),
+			$policy ?? $this->createStub(IdDocsPolicyService::class),
+			$documents ?? $this->createStub(IdDocsMapper::class),
+			$files ?? $this->createStub(FileMapper::class),
 			$clock,
 			$l10n,
-			$this->createMock(IDBConnection::class),
-			$notifier ?? $this->createMock(IdDocRejectionNotifier::class),
+			$this->createStub(IDBConnection::class),
+			$notifier ?? $this->createStub(IdDocRejectionNotifier::class),
 		);
 	}
 }

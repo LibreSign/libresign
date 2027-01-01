@@ -35,7 +35,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
@@ -120,7 +120,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testRejectedIdentificationDocumentCannotBeApprovedEvenWhenFileStatusIsSignable(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setRejectedAt(new \DateTime('2026-11-11T13:00:00+00:00'));
@@ -138,7 +138,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testIsIdentificationDocumentsEnabledPrefersDocumentSnapshot(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$signRequest = new SignRequest();
 		$signRequest->setFileId(501);
 
@@ -173,7 +173,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testDisabledSnapshotPreventsReviewEvenWhenCurrentPolicyEnabled(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
@@ -269,7 +269,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	 * cannot be silently replaced by today's account policy if that link is gone.
 	 */
 	public function testMissingLinkedRequestCannotAuthorizeIdentityDocumentReview(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
@@ -282,7 +282,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testUnexpectedLinkedRequestLookupFailureCannotFallBackToCurrentPolicy(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
@@ -297,7 +297,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testMissingOriginalDocumentCannotFallBackToEnabledCurrentPolicy(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);

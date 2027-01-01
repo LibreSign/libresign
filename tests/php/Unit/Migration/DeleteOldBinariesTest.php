@@ -20,8 +20,8 @@ use OCP\Files\NotFoundException;
 use PHPUnit\Framework\TestCase;
 
 final class DeleteOldBinariesTest extends TestCase {
-	private const CURRENT_JAVA = 'jdk-' . InstallService::JAVA_URL_PATH_NAME . '-jre';
-	private const CURRENT_JSIGNPDF = 'jsignpdf-' . JSignPdfRelease::VERSION;
+	private const string CURRENT_JAVA = 'jdk-' . InstallService::JAVA_URL_PATH_NAME . '-jre';
+	private const string CURRENT_JSIGNPDF = 'jsignpdf-' . JSignPdfRelease::VERSION;
 
 	public function testDeletesBinaryFoldersOfThePreArchitectureLayout(): void {
 		$root = $this->root([
@@ -92,7 +92,7 @@ final class DeleteOldBinariesTest extends TestCase {
 
 	private function deleteOldBinaries(): DeleteOldBinaries {
 		$appDataFactory = $this->createMock(IAppDataFactory::class);
-		$appDataFactory->method('get')->willReturn($this->createMock(IAppData::class));
+		$appDataFactory->method('get')->willReturn($this->createStub(IAppData::class));
 
 		return new class($appDataFactory) extends DeleteOldBinaries {
 			public function deleteObsoleteBinaries(Folder $root): void {

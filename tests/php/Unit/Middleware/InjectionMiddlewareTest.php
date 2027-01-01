@@ -20,7 +20,6 @@ use OCA\Libresign\Service\FileAccessService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
-use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\UuidResolverService;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
@@ -39,6 +38,7 @@ use OCP\IURLGenerator;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -67,19 +67,24 @@ final class PrivateValidationFallbackProtectedController extends Controller {
 	}
 }
 
+final class PrivateValidationParticipantController extends Controller {
+	#[PrivateValidation(allowParticipantOfFile: true)]
+	public function getPdf(): void {
+	}
+}
+
 final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IRequest&MockObject $request;
 	private ISession&MockObject $session;
 	private IUserSession&MockObject $userSession;
-	private SigningRequestValidator&MockObject $signingRequestValidator;
-	private SignerValidator&MockObject $signerValidator;
+	private SigningRequestValidator&Stub $signingRequestValidator;
+	private SignerValidator&Stub $signerValidator;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private CertificateEngineFactory $certificateEngineFactory;
-	private FileMapper&MockObject $fileMapper;
+	private FileMapper&Stub $fileMapper;
 	private IInitialState $initialState;
-	private FileAccessService&MockObject $fileAccessService;
-	private SignFileService&MockObject $signFileService;
-	private UuidResolverService&MockObject $uuidResolverService;
+	private FileAccessService&Stub $fileAccessService;
+	private UuidResolverService&Stub $uuidResolverService;
 	private PolicyService&MockObject $policyService;
 	private IL10N&MockObject $l10n;
 	private IURLGenerator&MockObject $urlGenerator;
@@ -89,15 +94,15 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private InitialStateService $initialStateService;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->request = $this->createMock(IRequest::class);
 		$this->session = $this->createMock(ISession::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
-		$this->signerValidator = $this->createMock(SignerValidator::class);
+		$this->signingRequestValidator = $this->createStub(SigningRequestValidator::class);
+		$this->signerValidator = $this->createStub(SignerValidator::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
-		$this->fileMapper = $this->createMock(FileMapper::class);
+		$this->fileMapper = $this->createStub(FileMapper::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 
@@ -107,9 +112,8 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->createMock(ContainerInterface::class)
 		);
 		$this->initialState = new InitialState($this->initialStateService, 'libresign');
-		$this->fileAccessService = $this->createMock(FileAccessService::class);
-		$this->signFileService = $this->createMock(SignFileService::class);
-		$this->uuidResolverService = $this->createMock(UuidResolverService::class);
+		$this->fileAccessService = $this->createStub(FileAccessService::class);
+		$this->uuidResolverService = $this->createStub(UuidResolverService::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->userId = null;
@@ -164,7 +168,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testAuthenticatedRequestDoesNotReplaceGuestSigningUuid(): void {
-		$this->userSession->method('getUser')->willReturn($this->createMock(\OCP\IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(\OCP\IUser::class));
 		$this->session->expects($this->never())->method('set');
 
 		self::invokePrivate($this->getInjectionMiddleware(), 'maintainSessionConsistencyWithUuid', ['current-sign-request']);
@@ -182,7 +186,6 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->fileMapper,
 			$this->initialState,
 			$this->fileAccessService,
-			$this->signFileService,
 			$this->uuidResolverService,
 			$this->policyService,
 			$this->l10n,
@@ -192,11 +195,9 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
-	/**
-	 * @dataProvider providerAfterException
-	 */
+	#[DataProvider('providerAfterException')]
 	public function testAfterException(string $message, int $code, string $exception, callable $expected): void {
-		$controller = $this->createMock(Controller::class);
+		$controller = $this->createStub(Controller::class);
 		$methodName = 'fake';
 		try {
 			throw new $exception($message, $code);
@@ -328,7 +329,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 	public function testAfterExceptionLogsUnexpectedHtmlExceptions(): void {
-		$controller = $this->createMock(Controller::class);
+		$controller = $this->createStub(Controller::class);
 
 		$this->request
 			->expects($this->once())
@@ -341,8 +342,11 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('error')
 			->with(
 				'Unexpected exception in LibreSign middleware',
-				$this->callback(static fn (array $context): bool => ($context['app'] ?? null) === 'libresign'
-					&& ($context['exception'] ?? null) instanceof \Exception)
+				$this->callback(static function (array $context): bool {
+					self::assertSame('libresign', ($context['app'] ?? null));
+					self::assertInstanceOf(\Exception::class, ($context['exception'] ?? null));
+					return true;
+				})
 			);
 
 		$response = $this->getInjectionMiddleware()->afterException(
@@ -357,7 +361,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	#[DataProvider('provideLibresignExceptionStatuses')]
 	public function testAfterExceptionUsesTheHttpStatusOfJsonResponses(LibresignException $exception, int $expectedStatus): void {
 		$response = $this->getInjectionMiddleware()->afterException(
-			$this->createMock(Controller::class),
+			$this->createStub(Controller::class),
 			'fake',
 			$exception,
 		);
@@ -374,16 +378,11 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$built = new JSONResponse();
 		$controller
 			->expects($this->once())
-			->method('buildResponse')
-			->with(
-				$this->callback(function (DataResponse $response) use ($expectedStatus): bool {
-					$this->assertSame($expectedStatus, $response->getStatus());
-					$this->assertSame(['message' => 'a text here'], $response->getData());
-					return true;
-				}),
-				'json',
-			)
-			->willReturn($built);
+			->method('buildResponse')->willReturnCallback(function (DataResponse $response) use ($expectedStatus, $built): \OCP\AppFramework\Http\JSONResponse {
+				$this->assertSame($expectedStatus, $response->getStatus());
+				$this->assertSame(['message' => 'a text here'], $response->getData());
+				return $built;
+			});
 
 		$response = $this->getInjectionMiddleware()->afterException($controller, 'fake', $exception);
 
@@ -398,7 +397,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn('text/html');
 
 		$response = $this->getInjectionMiddleware()->afterException(
-			$this->createMock(Controller::class),
+			$this->createStub(Controller::class),
 			'fake',
 			$exception,
 		);
@@ -512,6 +511,48 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$injectionMiddleware = $this->getInjectionMiddleware();
 		$injectionMiddleware->beforeController($controller, 'validation');
+	}
+
+	#[DataProvider('provideParticipantOfFileScenarios')]
+	public function testPrivateFileRequiresSignRequestOfThatFile(mixed $signRequestUuid, bool $canAccess, bool $isAllowed): void {
+		$this->userSession->method('isLoggedIn')->willReturn(false);
+		$this->policyService->method('resolve')
+			->with(ValidationAccessPolicy::KEY)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+		$this->request->method('getParam')
+			->willReturnCallback(fn (string $key, $default = null) => match ($key) {
+				'uuid' => 'file-uuid',
+				'signRequestUuid' => $signRequestUuid,
+				default => $default,
+			});
+		$fileAccessService = $this->createMock(FileAccessService::class);
+		$fileAccessService->expects(is_string($signRequestUuid) ? $this->once() : $this->never())
+			->method('signRequestCanAccessFile')
+			->with($signRequestUuid, 'file-uuid')
+			->willReturn($canAccess);
+		$this->fileAccessService = $fileAccessService;
+		$this->l10n->method('t')->willReturnArgument(0);
+
+		if (!$isAllowed) {
+			$this->expectException(LibresignException::class);
+			$this->expectExceptionCode(Http::STATUS_UNAUTHORIZED);
+		}
+
+		$this->getInjectionMiddleware()->beforeController(
+			new PrivateValidationParticipantController('libresign', $this->request),
+			'getPdf',
+		);
+
+		$this->addToAssertionCount(1);
+	}
+
+	public static function provideParticipantOfFileScenarios(): array {
+		return [
+			'participant of the file' => ['sign-request-uuid', true, true],
+			'participant of another file' => ['other-sign-request-uuid', false, false],
+			'file UUID alone' => [null, false, false],
+			'not a string' => [['sign-request-uuid'], false, false],
+		];
 	}
 
 	public function testBeforeControllerRedirectsProtectedValidationPathWithoutResolvedRouteName(): void {

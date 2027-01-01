@@ -9,9 +9,11 @@ declare(strict_types=1);
 namespace OCA\Libresign\Handler\SignEngine;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
 use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\SignatureHashAlgorithm\SignatureHashAlgorithmPolicy;
 use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicy;
 use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
 use OCA\Libresign\Service\SignatureBackgroundService;
@@ -20,6 +22,7 @@ use OCA\Libresign\Service\SignatureTextService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificateCredentialsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureActorDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceDto;
@@ -69,9 +72,10 @@ class PhpNativeHandler extends Pkcs12Handler {
 		$visibleElements = $this->getVisibleElements();
 		$metadata = $this->buildMetadata();
 		$timestamp = $this->buildTimestampOptions();
+		$hashAlgorithm = $this->resolveHashAlgorithm();
 		$certificationLevel = $this->resolveCertificationLevel($pdfContent);
 
-		if (empty($visibleElements)) {
+		if ($visibleElements === []) {
 			return $service->sign(SignPdfRequestDto::fromRequired(
 				new PdfContentDto($pdfContent),
 				$certificate,
@@ -80,6 +84,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 					timestamp: $timestamp,
 					certificationLevel: $certificationLevel,
 					useDefaultAppearance: false,
+					hashAlgorithm: $hashAlgorithm,
 				),
 			));
 		}
@@ -121,6 +126,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 					timestamp: $timestamp,
 					// DocMDP only applies once (the first signature certifies)
 					certificationLevel: $applyOnce,
+					hashAlgorithm: $hashAlgorithm,
 				),
 			));
 			$applyOnce = null;
@@ -191,10 +197,6 @@ class PhpNativeHandler extends Pkcs12Handler {
 				$normalizedCertificate,
 			);
 
-		if (!is_array($result)) {
-			throw new \RuntimeException('Failed to read certificate data');
-		}
-
 		if ($normalizedCertificate !== null) {
 			$this->setCertificate($normalizedCertificate);
 		}
@@ -208,8 +210,27 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 		return new SignatureMetadataDto(
 			actor: ($name !== null || $email !== null)
-				? new SignatureActorDto(name: $name, contactInfo: $email)
+				? new SignatureActorDto(
+					name: $this->escapePdfString($name),
+					contactInfo: $this->escapePdfString($email),
+				)
 				: null,
+		);
+	}
+
+	/**
+	 * The library writes the text between parentheses without escaping it, and
+	 * whoever issued the certificate chose this text: a parenthesis would close
+	 * the string and what comes after it would become part of the signature.
+	 */
+	private function escapePdfString(?string $text): ?string {
+		if ($text === null) {
+			return null;
+		}
+		return preg_replace_callback(
+			'~[\x00-\x1F\x7F\\\\()/<>\[\]{}%]~',
+			static fn (array $match): string => sprintf('\\%03o', ord($match[0])),
+			$text,
 		);
 	}
 
@@ -241,7 +262,15 @@ class PhpNativeHandler extends Pkcs12Handler {
 			hashAlgorithm: $tsaSettings['hash_algorithm'],
 			username: $username,
 			password: $password,
+			policyOid: $tsaSettings['policy_oid'] ?: null,
 		);
+	}
+
+	/** Of the algorithms the policy offers, only RIPEMD160 is unknown to the library: SHA-256 takes its place. */
+	private function resolveHashAlgorithm(): HashAlgorithm {
+		$algorithm = (string)$this->policyService->resolve(SignatureHashAlgorithmPolicy::KEY)->getEffectiveValue();
+
+		return HashAlgorithm::tryFrom(strtolower($algorithm)) ?? HashAlgorithm::Sha256;
 	}
 
 	/**
@@ -254,10 +283,10 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {
 		$level = $this->getDocMdpLevel();
-		if ($level === null && $this->docMdpConfigService->isEnabled()) {
+		if (!$level instanceof DocMdpLevel && $this->docMdpConfigService->isEnabled()) {
 			$level = $this->docMdpConfigService->getLevel();
 		}
-		if ($level === null || !$level->isCertifying()) {
+		if (!$level instanceof DocMdpLevel || !$level->isCertifying()) {
 			return null;
 		}
 

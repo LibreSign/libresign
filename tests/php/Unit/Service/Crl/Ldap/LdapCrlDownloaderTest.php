@@ -9,18 +9,21 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Crl\Ldap;
 
+use OC\Net\HostnameClassifier;
+use OC\Net\IpAddressClassifier;
+use OC\Security\RemoteHostValidator;
 use OCA\Libresign\Service\Crl\Ldap\ILdapConnection;
 use OCA\Libresign\Service\Crl\Ldap\LdapCrlDownloader;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class LdapCrlDownloaderTest extends TestCase {
+final class LdapCrlDownloaderTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
-	private ICacheFactory&MockObject $cacheFactory;
 	private ICache&MockObject $cache;
 	private ILdapConnection&MockObject $ldap;
 	private LdapCrlDownloader $downloader;
@@ -28,17 +31,28 @@ class LdapCrlDownloaderTest extends TestCase {
 	/** Reusable fake LDAP connection handle (any object will do). */
 	private object $fakeConn;
 
+	/** @var list<string> */
+	private array $addresses = ['93.184.215.14'];
+
 	protected function setUp(): void {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->cache = $this->createMock(ICache::class);
-		$this->cacheFactory = $this->createMock(ICacheFactory::class);
-		$this->cacheFactory->method('createDistributed')->willReturn($this->cache);
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($this->cache);
 		$this->ldap = $this->createMock(ILdapConnection::class);
+		$this->ldap->method('resolveHost')
+			->willReturnCallback(fn (): array => $this->addresses);
 		$this->fakeConn = new \stdClass();
 
 		$this->downloader = new LdapCrlDownloader(
 			$this->logger,
-			$this->cacheFactory,
+			$cacheFactory,
+			new RemoteHostValidator(
+				$this->createStub(IConfig::class),
+				new HostnameClassifier(),
+				new IpAddressClassifier(),
+				$this->logger,
+			),
 			$this->ldap,
 		);
 	}
@@ -157,7 +171,8 @@ class LdapCrlDownloaderTest extends TestCase {
 	// --------------------------------------------------------------------- //
 
 	#[DataProvider('dataProviderConnectionUri')]
-	public function testDownloadConnectsWithSchemeHostAndPortUri(string $url, string $expectedUri): void {
+	public function testDownloadConnectsToTheVerifiedAddress(string $url, string $expectedUri, array $addresses = ['93.184.215.14']): void {
+		$this->addresses = $addresses;
 		$this->cache->method('get')->willReturn(null);
 		$this->ldap->expects($this->once())
 			->method('connect')
@@ -170,11 +185,34 @@ class LdapCrlDownloaderTest extends TestCase {
 
 	public static function dataProviderConnectionUri(): array {
 		return [
-			'ldap default port' => ['ldap://ldap.example.com/cn=CRL,o=Org', 'ldap://ldap.example.com:389'],
-			'ldaps default port' => ['ldaps://ldap.example.com/cn=CRL,o=Org', 'ldaps://ldap.example.com:636'],
-			'explicit port' => ['ldap://ldap.example.com:3389/cn=CRL,o=Org', 'ldap://ldap.example.com:3389'],
-			'uppercase scheme' => ['LDAP://ldap.example.com/cn=CRL,o=Org', 'ldap://ldap.example.com:389'],
-			'IPv6 host' => ['ldap://[2001:db8::1]/cn=CRL,o=Org', 'ldap://[2001:db8::1]:389'],
+			'ldap default port' => ['ldap://ldap.example.com/cn=CRL,o=Org', 'ldap://93.184.215.14:389'],
+			'ldaps keeps the name of the certificate' => ['ldaps://ldap.example.com/cn=CRL,o=Org', 'ldaps://ldap.example.com:636'],
+			'explicit port' => ['ldap://ldap.example.com:3389/cn=CRL,o=Org', 'ldap://93.184.215.14:3389'],
+			'uppercase scheme' => ['LDAP://ldap.example.com/cn=CRL,o=Org', 'ldap://93.184.215.14:389'],
+			'IPv6 host' => ['ldap://[2606:4700::1111]/cn=CRL,o=Org', 'ldap://[2606:4700::1111]:389', ['2606:4700::1111']],
+		];
+	}
+
+	#[DataProvider('dataProviderRefusedHosts')]
+	public function testDownloadDoesNotConnectToRefusedHosts(string $url, array $addresses): void {
+		$this->cache->method('get')->willReturn(null);
+		$this->addresses = $addresses;
+
+		$this->ldap->expects($this->never())->method('connect');
+
+		$this->assertNull($this->downloader->download($url));
+	}
+
+	public static function dataProviderRefusedHosts(): array {
+		return [
+			'loopback address' => ['ldap://127.0.0.1/cn=CRL,o=Org', ['127.0.0.1']],
+			'IPv6 loopback address' => ['ldap://[::1]/cn=CRL,o=Org', ['::1']],
+			'private address' => ['ldaps://10.0.0.5/cn=CRL,o=Org', ['10.0.0.5']],
+			'metadata service address' => ['ldap://169.254.169.254/cn=CRL,o=Org', ['169.254.169.254']],
+			'local name' => ['ldap://localhost/cn=CRL,o=Org', ['127.0.0.1']],
+			'public name of a private address' => ['ldap://ldap.example.com/cn=CRL,o=Org', ['192.168.0.10']],
+			'one of the addresses is private' => ['ldaps://ldap.example.com/cn=CRL,o=Org', ['93.184.215.14', '192.168.0.10']],
+			'unknown name' => ['ldap://ldap.example.com/cn=CRL,o=Org', []],
 		];
 	}
 

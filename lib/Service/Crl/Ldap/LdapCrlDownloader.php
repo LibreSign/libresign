@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Crl\Ldap;
 
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\Security\IRemoteHostValidator;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -28,13 +29,14 @@ use Psr\Log\LoggerInterface;
  * ldap extension.
  */
 class LdapCrlDownloader {
-	private const BINARY_CACHE_PREFIX = 'base64:';
+	private const string BINARY_CACHE_PREFIX = 'base64:';
 
 	private ICache $cache;
 
 	public function __construct(
 		private LoggerInterface $logger,
 		ICacheFactory $cacheFactory,
+		private IRemoteHostValidator $remoteHostValidator,
 		private ILdapConnection $ldap = new PhpLdapConnection(),
 	) {
 		$this->cache = $cacheFactory->createDistributed('libresign_crl_ldap');
@@ -93,6 +95,15 @@ class LdapCrlDownloader {
 			return null;
 		}
 
+		$address = $this->getAllowedAddress($host);
+		if ($address === null) {
+			$this->logger->warning('LDAP server for CRL retrieval is unknown or violates local access rules', ['url' => $url]);
+			return null;
+		}
+		// Connecting to the verified address prevents the name from resolving to
+		// another one now. LDAPS needs the name to verify the server certificate.
+		$target = $scheme === 'ldaps' ? $host : $address;
+
 		// LDAP URL query components: attributes?scope?filter (RFC 4516)
 		$queryParts = isset($parsed['query']) ? explode('?', $parsed['query']) : [];
 		$attributeStr = $queryParts[0] ?? '';
@@ -100,9 +111,9 @@ class LdapCrlDownloader {
 		$filter = $queryParts[2] ?? '(objectClass=*)';
 
 		$attributeNames = array_filter(
-			array_map(fn (string $attr) => explode(';', trim($attr))[0], explode(',', $attributeStr))
+			array_map(fn (string $attr): string => explode(';', trim($attr))[0], explode(',', $attributeStr))
 		);
-		if (empty($attributeNames)) {
+		if ($attributeNames === []) {
 			$attributeNames = ['certificateRevocationList'];
 		}
 
@@ -113,7 +124,7 @@ class LdapCrlDownloader {
 		// RFC 4522 section 5 forbids both forms in one request, so the bare name is
 		// only requested when the entry comes back without the value.
 		$requests = [
-			array_map(fn (string $name) => $name . ';binary', $attributeNames),
+			array_map(fn (string $name): string => $name . ';binary', $attributeNames),
 			$attributeNames,
 		];
 
@@ -126,7 +137,7 @@ class LdapCrlDownloader {
 
 		$ldapConn = null;
 		try {
-			$ldapConn = $this->ldap->connect(sprintf('%s://%s:%d', $scheme, $host, $port));
+			$ldapConn = $this->ldap->connect(sprintf('%s://%s:%d', $scheme, $target, $port));
 
 			$this->ldap->configure($ldapConn);
 
@@ -151,14 +162,13 @@ class LdapCrlDownloader {
 
 				$entries = $this->ldap->getEntries($ldapConn, $result);
 
-				if (empty($entries) || ($entries['count'] ?? 0) === 0) {
+				if ($entries === [] || ($entries['count'] ?? 0) === 0) {
 					return null;
 				}
 
 				foreach ($attributeNames as $name) {
 					// Some servers echo the option in the entry key, others return the bare name.
 					foreach ([strtolower($name) . ';binary', strtolower($name)] as $key) {
-						/** @psalm-suppress InvalidArrayOffset */
 						if (!empty($entries[0][$key][0])) {
 							return $entries[0][$key][0];
 						}
@@ -180,5 +190,26 @@ class LdapCrlDownloader {
 				$this->ldap->unbind($ldapConn);
 			}
 		}
+	}
+
+	/**
+	 * The URL comes from a certificate that anyone may have issued, so the same
+	 * local access rules of the HTTP client of Nextcloud apply to the host and
+	 * to every address it resolves to.
+	 *
+	 * @psalm-taint-escape ssrf
+	 */
+	private function getAllowedAddress(string $host): ?string {
+		if (!$this->remoteHostValidator->isValid($host)) {
+			return null;
+		}
+		$addresses = $this->ldap->resolveHost($host);
+		foreach ($addresses as $address) {
+			if (!$this->remoteHostValidator->isValid($address)) {
+				return null;
+			}
+		}
+		$address = $addresses[0] ?? null;
+		return $address !== null && str_contains($address, ':') ? '[' . $address . ']' : $address;
 	}
 }

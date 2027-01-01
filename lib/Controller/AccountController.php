@@ -13,15 +13,16 @@ use OC\Authentication\Login\Chain;
 use OC\Authentication\Login\LoginData;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Controller\Attribute\RequestFile;
+use OCA\Libresign\Enum\UserInterfaceSetting;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\SessionService;
-use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\CORS;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -57,7 +58,6 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 		private IAccountManager $accountManager,
 		private AccountService $accountService,
 		protected SignFileService $signFileService,
-		private SignerElementsService $signerElementsService,
 		private Pkcs12Handler $pkcs12Handler,
 		private Chain $loginChain,
 		private IURLGenerator $urlGenerator,
@@ -70,12 +70,48 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 	}
 
 	/**
+	 * Request the code to create an account to sign a document
+	 *
+	 * The code is sent to the email of the signer and needs to be informed to create the account.
+	 *
+	 * @param string $uuid Sign request uuid to allow account creation
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 *
+	 * 200: OK
+	 * 422: Unable to send the code
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[PublicPage]
+	#[AnonRateLimit(limit: 10, period: 300)]
+	#[OpenAPI(tags: ['identity'])]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/create/{uuid}/code', requirements: ['apiVersion' => '(v1)'])]
+	public function requestCodeToCreateAccount(string $uuid): DataResponse {
+		try {
+			$this->accountService->requestCodeToCreateAccount($uuid);
+		} catch (\Throwable $th) {
+			$this->logger->error('Unable to send verification code to create account.', ['exception' => $th]);
+			return new DataResponse(
+				// TRANSLATORS Generic error shown when a verification code cannot be delivered.
+				['message' => $this->l10n->t('Unable to send verification code.')],
+				Http::STATUS_UNPROCESSABLE_ENTITY,
+			);
+		}
+		return new DataResponse(
+			// TRANSLATORS Success message shown after sending a one-time verification code used to confirm the signer identity before signing.
+			['message' => $this->l10n->t('Verification code sent.')],
+			Http::STATUS_OK,
+		);
+	}
+
+	/**
 	 * Create account to sign a document
 	 *
 	 * @param string $uuid Sign request uuid to allow account creation
 	 * @param string $email email to the new account
 	 * @param string $password the password to then new account
 	 * @param string|null $signPassword The password to create certificate
+	 * @param string|null $code The code sent to the email of the signer
 	 * @return DataResponse<Http::STATUS_OK, LibresignCreateToSignResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignActionMessageResponse, array{}>
 	 *
 	 * 200: OK
@@ -88,7 +124,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 	#[UseSession]
 	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/create/{uuid}', requirements: ['apiVersion' => '(v1)'])]
-	public function createToSign(string $uuid, string $email, string $password, ?string $signPassword): DataResponse {
+	public function createToSign(string $uuid, string $email, string $password, ?string $signPassword, ?string $code = null): DataResponse {
 		try {
 			$data = [
 				'uuid' => $uuid,
@@ -98,7 +134,8 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 					]
 				],
 				'password' => $password,
-				'signPassword' => $signPassword
+				'signPassword' => $signPassword,
+				'code' => $code,
 			];
 			$this->accountService->validateCreateToSign($data);
 
@@ -143,7 +180,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 	 *
 	 * @param string $signPassword The password that will be used to encrypt the certificate file
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, \stdClass, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: Settings saved
 	 * 422: Invalid data to create the PFX file
@@ -180,7 +217,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 			);
 			$this->pkcs12Handler->savePfx($this->userSession->getUser()->getUID(), $certificate);
 
-			return new DataResponse([], Http::STATUS_OK);
+			return new DataResponse(new \stdClass(), Http::STATUS_OK);
 		} catch (\Exception $exception) {
 			$this->logger->error($exception->getMessage());
 			return new DataResponse(
@@ -405,10 +442,26 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 				Http::STATUS_BAD_REQUEST
 			);
 		}
+		$data = $this->sendEmptyCertificateMapsAsObjects($data);
+		if (isset($data['extracerts'])) {
+			$data['extracerts'] = array_map($this->sendEmptyCertificateMapsAsObjects(...), $data['extracerts']);
+		}
 		return new DataResponse(
 			$data,
 			Http::STATUS_ACCEPTED
 		);
+	}
+
+	/**
+	 * An empty PHP array is written as a JSON list, but these fields are objects.
+	 */
+	private function sendEmptyCertificateMapsAsObjects(array $certificate): array {
+		foreach (['subject', 'issuer', 'extensions'] as $field) {
+			if ($certificate[$field] === []) {
+				$certificate[$field] = new \stdClass();
+			}
+		}
+		return $certificate;
 	}
 
 	/**
@@ -430,6 +483,9 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 			$user = $this->userSession->getUser();
 			if (!$user) {
 				throw new \Exception('User not authenticated');
+			}
+			if (UserInterfaceSetting::tryFrom($key) === null) {
+				throw new \InvalidArgumentException('Unknown setting.');
 			}
 			if ($value === null) {
 				throw new \InvalidArgumentException('A non-null config value is required.');

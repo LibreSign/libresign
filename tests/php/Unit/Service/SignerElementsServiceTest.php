@@ -48,7 +48,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	private IL10N&MockObject $l10n;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->sessionService = $this->createMock(SessionService::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
@@ -262,7 +262,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->expectExceptionMessage('Element not found');
 
 		$sessionFolder = $this->createMock(Folder::class);
-		$folderNode = $this->createMock(Folder::class); // Not a File!
+		$folderNode = $this->createStub(Folder::class); // Not a File!
 
 		$sessionFolder
 			->expects($this->once())
@@ -292,7 +292,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 
 		$sessionFolder = $this->createMock(Folder::class);
 		$targetFile = $this->createMock(File::class);
-		$otherFile = $this->createMock(File::class);
+		$otherFile = $this->createStub(File::class);
 
 		// Should call delete on the specific FILE, not on the FOLDER
 		$targetFile->expects($this->once())
@@ -376,7 +376,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$second = new UserElement();
 		$second->setId(20);
 		$second->setStarred(1);
-		$this->userElementMapper->method('findOne')->willReturnMap([
+		$this->userElementMapper->expects($this->atLeast(2))->method('findOne')->willReturnMap([
 			[['id' => 10], $first],
 			[['id' => 20], $second],
 		]);
@@ -474,11 +474,14 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 			'image',
 		)->willReturn($file);
 		$this->userElementMapper->expects($this->once())->method('insert')->with(
-			$this->callback(static fn (UserElement $element): bool => $element->getType() === 'signature'
-				&& $element->getNodeId() === 42
-				&& $element->getUserId() === 'signer'
-				&& $element->getStarred() === $expected
-				&& $element->getCreatedAt() === $createdAt),
+			$this->callback(static function (UserElement $element) use ($expected, $createdAt): bool {
+				self::assertSame('signature', $element->getType());
+				self::assertSame(42, $element->getNodeId());
+				self::assertSame('signer', $element->getUserId());
+				self::assertSame($expected, $element->getStarred());
+				self::assertSame($createdAt, $element->getCreatedAt());
+				return true;
+			}),
 		);
 
 		$this->getService()->saveVisibleElement($data, 'session-id', $user);
@@ -497,7 +500,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->timeFactory->method('getDateTime')->willReturn($createdAt);
 		$root = $this->createMock(Folder::class);
 		$folder = $this->createMock(Folder::class);
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$root->method('getOrCreateFolder')->with('session-id')->willReturn($folder);
 		$folder->expects($this->once())->method('newFile')
@@ -614,7 +617,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	public function testWorkerCanResolveTheStorageContextCapturedByTheServer(): void {
 		$root = $this->createMock(Folder::class);
 		$folder = $this->createMock(Folder::class);
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->expects($this->never())->method('getSessionId');
 		$root->expects($this->once())->method('get')->with('browser-request-storage')->willReturn($folder);
@@ -648,7 +651,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->timeFactory->method('getDateTime')->willReturn($now);
 		$folder->expects($this->once())->method('newFile')
 			->with('signature_1800000000.png', 'saved-image')
-			->willReturn($this->createMock(File::class));
+			->willReturn($this->createStub(File::class));
 
 		$this->getService()->replaceSessionElement('signature', 'saved-image');
 	}
@@ -706,8 +709,8 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$mimeTypeDetector->method('detectString')->with($content)->willReturn($detectedMime);
 		$this->fileInputValidator = new FileInputValidator(
 			$this->l10n,
-			$this->createMock(SignRequestMapper::class),
-			$this->createMock(FileMapper::class),
+			$this->createStub(SignRequestMapper::class),
+			$this->createStub(FileMapper::class),
 			$mimeTypeDetector,
 			$this->folderService,
 		);
@@ -764,7 +767,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->signatureTextService->method('isEnabled')->willReturn($text);
 		$this->signatureTextService->method('getRenderMode')->willReturn($renderMode);
 		$available = $this->getService()->isSignElementsAvailable();
-		$this->assertEquals($expected, $available);
+		$this->assertSame($expected, $available);
 	}
 
 	/**

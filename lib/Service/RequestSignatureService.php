@@ -16,6 +16,8 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Enum\SignerGeolocationMode;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -48,6 +50,14 @@ use Sabre\DAV\UUIDUtil;
 
 class RequestSignatureService {
 	use TTransactional;
+
+	/**
+	 * Sign requests whose eligibility the current write may change. The mapper caches
+	 * them as they are updated, so they are evicted if the write rolls back.
+	 *
+	 * @var list<SignRequestEntity>
+	 */
+	private array $activatedSignRequests = [];
 
 	public function __construct(
 		protected FileService $fileService,
@@ -88,6 +98,7 @@ class RequestSignatureService {
 	/**
 	 * Save files - creates single file or envelope based on files count
 	 *
+	 * @param array<string, mixed> $data
 	 * @return array{file: FileEntity, children: list<FileEntity>}
 	 */
 	public function saveFiles(array $data): array {
@@ -98,8 +109,11 @@ class RequestSignatureService {
 		if (count($data['files']) === 1) {
 			$fileData = $data['files'][0];
 
+			// A blank name, which is what the upload endpoint passes when the client
+			// sends none, must fall back to the name of the file, not stay empty.
+			$requestedName = $data['name'] ?? '';
 			$saveData = [
-				'name' => $data['name'] ?? $fileData['name'] ?? '',
+				'name' => trim((string)$requestedName) !== '' ? $requestedName : ($fileData['name'] ?? ''),
 				'userManager' => $data['userManager'],
 				'status' => FileStatus::DRAFT->value,
 				'settings' => $data['settings'],
@@ -141,8 +155,11 @@ class RequestSignatureService {
 		];
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function save(array $data): FileEntity {
-		$file = null;
+		$written = [];
 		$createdNode = null;
 
 		// Creating a storage node cannot be rolled back by the database transaction.
@@ -153,9 +170,10 @@ class RequestSignatureService {
 			unset($data['uploadedFile']);
 		}
 
+		$this->activatedSignRequests = [];
 		try {
-			$result = $this->atomic(function () use ($data, &$file, $createdNode): array {
-				$result = $this->persistFile($data, $createdNode);
+			$result = $this->atomic(function () use ($data, &$written, $createdNode): array {
+				$result = $this->persistFile($data, $written, $createdNode);
 				$file = $result['file'];
 				$data['status'] ??= $file->getStatus();
 				$this->sequentialSigningService->setFile($file);
@@ -165,7 +183,8 @@ class RequestSignatureService {
 				return $result;
 			}, $this->db);
 		} catch (\Throwable $e) {
-			if ($createdNode !== null) {
+			$this->forgetActivatedSignRequests();
+			if ($createdNode instanceof Node) {
 				try {
 					$createdNode->delete();
 				} catch (\Throwable $deleteError) {
@@ -177,16 +196,7 @@ class RequestSignatureService {
 					]);
 				}
 			}
-			if ($file !== null) {
-				try {
-					$this->fileMapper->invalidateCachedEntity($file);
-					$this->fileStatusService->invalidateCachedStatus($file);
-				} catch (\Throwable $cacheError) {
-					$this->logger->warning('Unable to invalidate request caches after rollback', [
-						'errorType' => get_debug_type($cacheError),
-					]);
-				}
-			}
+			$this->forgetCachedFiles($written);
 			throw $e;
 		}
 
@@ -198,6 +208,9 @@ class RequestSignatureService {
 		return $result['file'];
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function propagateSignersToChildren(FileEntity $envelope, array $data): void {
 		if ($envelope->getNodeType() !== 'envelope' || empty($data['signers'])) {
 			return;
@@ -221,6 +234,9 @@ class RequestSignatureService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function saveEnvelope(array $data): array {
 		$this->envelopeService->validateEnvelopeConstraints(count($data['files']));
 
@@ -237,6 +253,9 @@ class RequestSignatureService {
 		try {
 			$envelopePath = $data['settings']['path'] ?? null;
 			$envelope = $this->envelopeService->createEnvelope($envelopeName, $userId, $filesCount, $envelopePath, $data);
+			// The envelope carries the signing order of its signers, so it needs
+			// the requester's flow before they are added, like its documents.
+			$this->filePolicyApplier->syncSignatureFlow($envelope, $data);
 
 			$envelopeFolder = $this->envelopeService->getEnvelopeFolder($envelope);
 			$envelopeSettings = array_merge($data['settings'] ?? [], [
@@ -261,6 +280,7 @@ class RequestSignatureService {
 
 			$makeReady = ($data['status'] ?? FileStatus::DRAFT->value) === FileStatus::ABLE_TO_SIGN->value;
 			if (!empty($data['signers']) || $makeReady) {
+				$this->activatedSignRequests = [];
 				$this->atomic(function () use ($envelope, $data, $makeReady): void {
 					if (!empty($data['signers'])) {
 						$this->sequentialSigningService->setFile($envelope);
@@ -278,6 +298,7 @@ class RequestSignatureService {
 				$this->notifications->flushCommitted();
 			}
 		} catch (\Throwable $e) {
+			$this->forgetActivatedSignRequests();
 			$this->rollbackEnvelopeCreation($envelope, $files, $createdNodes);
 			throw $e;
 		}
@@ -291,6 +312,10 @@ class RequestSignatureService {
 		];
 	}
 
+	/**
+	 * @param array<string, mixed> $fileData
+	 * @param array<string, mixed> $settings
+	 */
 	private function processFileData(array $fileData, ?IUser $userManager, array $settings): Node {
 		$name = $this->requireFileName($fileData);
 
@@ -321,6 +346,9 @@ class RequestSignatureService {
 		return $sourceNode;
 	}
 
+	/**
+	 * @param array<string, mixed> $fileData
+	 */
 	private function requireFileName(array $fileData): string {
 		$name = trim((string)($fileData['name'] ?? ''));
 		if ($name === '') {
@@ -363,7 +391,7 @@ class RequestSignatureService {
 	}
 
 	private function rollbackEnvelope(?FileEntity $envelope): void {
-		if ($envelope === null) {
+		if (!$envelope instanceof FileEntity) {
 			return;
 		}
 
@@ -419,13 +447,43 @@ class RequestSignatureService {
 	 * } $data
 	 */
 	public function saveFile(array $data): FileEntity {
-		return $this->persistFile($data)['file'];
+		$written = [];
+		try {
+			// The lock of an already registered file only lasts until its transaction ends.
+			return $this->atomic(function () use ($data, &$written): array {
+				return $this->persistFile($data, $written);
+			}, $this->db)['file'];
+		} catch (\Throwable $e) {
+			$this->forgetCachedFiles($written);
+			throw $e;
+		}
+	}
+
+	/**
+	 * A rollback does not reach the caches, which would keep answering with
+	 * values that were never committed.
+	 *
+	 * @param list<FileEntity> $files
+	 */
+	private function forgetCachedFiles(array $files): void {
+		foreach ($files as $file) {
+			try {
+				$this->fileMapper->invalidateCachedEntity($file);
+				$this->fileStatusService->invalidateCachedStatus($file);
+			} catch (\Throwable $cacheError) {
+				$this->logger->warning('Unable to invalidate request caches after rollback', [
+					'errorType' => get_debug_type($cacheError),
+				]);
+			}
+		}
 	}
 
 	/**
 	 * Resolve newly supplied content before a caller's record transaction.
 	 * Existing file references are never registered as owned storage nodes.
+	 *
 	 * @param callable(Node):void $trackNode
+	 * @param array<string, mixed> $data
 	 */
 	public function prepareStorageForSave(array $data, callable $trackNode): array {
 		if ($this->hasNewStorageInput($data)) {
@@ -437,6 +495,9 @@ class RequestSignatureService {
 		return $data;
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function hasNewStorageInput(array $data): bool {
 		return empty($data['uuid'])
 			&& !isset($data['file']['fileNode'])
@@ -445,10 +506,37 @@ class RequestSignatureService {
 			&& !isset($data['file']['fileId']);
 	}
 
-	/** @return array{file: FileEntity, becameReady: bool} */
-	private function persistFile(array $data, ?Node $createdNode = null): array {
+	/**
+	 * The status of one document moves the whole envelope out of draft, while its
+	 * other documents stay drafts, frozen with the settings they were added with.
+	 *
+	 * @param array<string, mixed> $data
+	 */
+	private function assertKeepsDraftEnvelopeWhole(FileEntity $file, array $data): void {
+		$status = $data['status'] ?? FileStatus::DRAFT->value;
+		if ($status <= FileStatus::DRAFT->value) {
+			return;
+		}
+		if ($this->fileMapper->findEnvelope($file)?->getStatus() !== FileStatus::DRAFT->value) {
+			return;
+		}
+		if ($status === FileStatus::DELETED->value) {
+			// TRANSLATORS Error when an API request marks a document of an unsent envelope as deleted by changing its status, instead of deleting the document.
+			throw new LibresignException($this->l10n->t('The status of a document in a draft envelope cannot be changed to deleted. Delete the document instead.'));
+		}
+		// TRANSLATORS Error when someone tries to send a single document that belongs to an envelope which has not been sent yet.
+		throw new LibresignException($this->l10n->t('Send the envelope to request signatures on its documents.'));
+	}
+
+	/**
+	 * @param array<string, mixed> $data
+	 * @param list<FileEntity> $written receives the files this may have written, also when it fails
+	 * @return array{file: FileEntity, becameReady: bool}
+	 */
+	private function persistFile(array $data, array &$written, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
-			$file = $this->fileMapper->getByUuid($data['uuid']);
+			$file = $this->lockForSave($this->fileMapper->getByUuid($data['uuid']), $written);
+			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
 			if ($file->isEnvelope()
 				&& $file->getStatus() === FileStatus::DRAFT->value
@@ -457,7 +545,7 @@ class RequestSignatureService {
 				// Resolve each draft document before freezing the envelope:
 				// its frozen state also applies to children that have not transitioned yet.
 				foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $child) {
-					$this->filePolicyApplier->syncCoreFlowPolicies($child, $data);
+					$this->filePolicyApplier->syncCoreFlowPolicies($this->lockForSave($child, $written), $data);
 				}
 			}
 			if (!empty($data['name'])) {
@@ -467,7 +555,9 @@ class RequestSignatureService {
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
 		$file = $this->getFileOfNode($data);
-		if ($file !== null) {
+		if ($file instanceof FileEntity) {
+			$file = $this->lockForSave($file, $written);
+			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
@@ -492,7 +582,12 @@ class RequestSignatureService {
 		if ($name === '') {
 			$name = $node->getName();
 		}
-		$file->setName($this->removeExtensionFromName($name, $metadata));
+		$name = $this->removeExtensionFromName($name, $metadata);
+		if ($name === '') {
+			// TRANSLATORS Error shown when creating a signature request without a document file name.
+			throw new LibresignException($this->l10n->t('File name is required'));
+		}
+		$file->setName($name);
 		$file->setMetadata($metadata);
 		if (isset($data['status'])) {
 			$file->setStatus($data['status']);
@@ -510,6 +605,7 @@ class RequestSignatureService {
 
 		$this->filePolicyApplier->applyAll($file, $data);
 
+		$written[] = $file;
 		$this->fileMapper->insert($file);
 		return [
 			'file' => $file,
@@ -529,8 +625,25 @@ class RequestSignatureService {
 	}
 
 	/**
+	 * Saving decides from what the request already stores and writes all of its
+	 * metadata back. Another save waits until this one ends, and then decides from
+	 * the committed values instead of a copy, cached or read before the lock.
+	 *
+	 * Lock the file before its signers, the order used when a signer is removed.
+	 *
+	 * @param list<FileEntity> $written
+	 */
+	private function lockForSave(FileEntity $file, array &$written): FileEntity {
+		$locked = $this->fileMapper->getByIdForUpdate($file->getId());
+		$written[] = $locked;
+		return $locked;
+	}
+
+	/**
 	 * The file LibreSign already registered for the node a request points at,
 	 * which the request then updates instead of creating another one.
+	 *
+	 * @param array<string, mixed> $data
 	 */
 	private function getFileOfNode(array $data): ?FileEntity {
 		$nodeId = null;
@@ -546,9 +659,9 @@ class RequestSignatureService {
 			return $this->fileMapper->getByNodeId($nodeId);
 		} catch (DoesNotExistException) {
 			return null;
-		} catch (MultipleObjectsReturnedException) {
+		} catch (MultipleObjectsReturnedException $e) {
 			// TRANSLATORS Error shown when a document cannot be updated because LibreSign has more than one record for it.
-			throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422);
+			throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422, $e);
 		}
 	}
 
@@ -570,6 +683,9 @@ class RequestSignatureService {
 		return $metadata;
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	private function removeExtensionFromName(string $name, array $metadata): string {
 		if (!isset($metadata['extension'])) {
 			return $name;
@@ -584,7 +700,7 @@ class RequestSignatureService {
 		$signRequests = $this->signRequestMapper->getByFileId($file->getId());
 		foreach ($signRequests as $signRequest) {
 			$identifyMethods = $this->identifyMethod->getIdentifyMethodsFromSignRequestId($signRequest->getId());
-			if (empty($identifyMethods)) {
+			if ($identifyMethods === []) {
 				$this->unassociateToUser($file->getId(), $signRequest->getId());
 				continue;
 			}
@@ -614,6 +730,7 @@ class RequestSignatureService {
 	}
 
 	/**
+	 * @param array<string, mixed> $data
 	 * @return SignRequestEntity[]
 	 *
 	 * @psalm-return list<SignRequestEntity>
@@ -622,11 +739,21 @@ class RequestSignatureService {
 		$return = [];
 		if (!empty($data['signers'])) {
 			$normalizedSigners = $this->signerValidator->normalizeRequestSigners($data['signers']);
+			// Whoever signs meanwhile waits for this write, or is already read as
+			// signed: a status decided here never overwrites a new signature.
+			$this->signRequestMapper->getByFileIdForUpdate($file->getId());
 			$this->deleteIdentifyMethodIfNotExits($normalizedSigners, $file);
 			$this->identifyMethod->clearCache();
 
 			$this->sequentialSigningService->resetOrderCounter();
 			$fileStatus = $data['status'] ?? null;
+			// A send payload cannot reopen a finished file for signing. Observers do
+			// not sign, so they can still be added to it.
+			$isFinished = in_array($file->getStatusEnum(), [FileStatus::SIGNED, FileStatus::DELETED, FileStatus::CANCELED], true);
+			$signerFileStatus = $isFinished ? FileStatus::DRAFT->value : $fileStatus;
+			$notifyBySignRequestId = [];
+			$deferNotifications = $signerFileStatus === FileStatus::ABLE_TO_SIGN->value
+				&& $this->sequentialSigningService->isOrderedNumericFlow();
 
 			foreach ($normalizedSigners as $signer) {
 				$participantRole = ParticipantRole::fromNullable($signer['participantRole'] ?? null);
@@ -659,16 +786,16 @@ class RequestSignatureService {
 						],
 						displayName: $signer['displayName'] ?? '',
 						description: $signer['description'] ?? null,
-						notify: $shouldNotify,
+						notify: $shouldNotify && !($deferNotifications && $participantRole->canSign()),
 						fileId: $file->getId(),
 						signingOrder: $signingOrder,
-						fileStatus: $fileStatus,
+						fileStatus: $participantRole->canSign() ? $signerFileStatus : $fileStatus,
 						signerStatus: $signerStatus,
 						participantRole: $participantRole,
 						afterPersist: function (SignRequestEntity $signRequest) use ($file, $requesterRequiresGeolocation): void {
 							$requiresGeolocation = $requesterRequiresGeolocation;
 							if ($requiresGeolocation === null) {
-								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) !== null) {
+								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) instanceof SignerGeolocationMode) {
 									return;
 								}
 								$requiresGeolocation = false;
@@ -682,22 +809,108 @@ class RequestSignatureService {
 						deliveryEventId: $deliveryEventId,
 					);
 					$return[] = $lastSignRequest;
+					$notifyBySignRequestId[$lastSignRequest->getId()] = $shouldNotify;
 				}
 			}
+			$this->activateCurrentOrder($file, $signerFileStatus, $notifyBySignRequestId, $deferNotifications);
+			$this->cancelInvitationsOfWaitingSigners($file);
 		}
 		return $return;
 	}
 
+	/**
+	 * Saving signers one at a time can leave the order the workflow has reached
+	 * with nobody able to sign: when it does not start at 1, or when a signer
+	 * joins an order whose earlier orders are already signed.
+	 *
+	 * @param array<int, bool> $notifyBySignRequestId
+	 */
+	private function activateCurrentOrder(FileEntity $file, ?int $fileStatus, array $notifyBySignRequestId, bool $deferNotifications): void {
+		// The sidebar saves a reordered list as a draft before the requester sends it.
+		if ($fileStatus === FileStatus::DRAFT->value) {
+			return;
+		}
+		$sent = [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value];
+		if (!in_array($file->getStatus(), $sent, true) && !in_array($fileStatus, $sent, true)) {
+			return;
+		}
+		// Registered before activating: an update can fail after others were
+		// already cached.
+		foreach ($this->signRequestMapper->getByFileId($file->getId()) as $signRequest) {
+			if (in_array($signRequest->getStatusEnum(), [SignRequestStatus::DRAFT, SignRequestStatus::ABLE_TO_SIGN], true)) {
+				$this->activatedSignRequests[] = $signRequest;
+			}
+		}
+		$recipients = $this->sequentialSigningService->activateCurrentOrder($file->getId());
+		if ($deferNotifications) {
+			// A later entry may introduce a lower order. Notify only the final ready set.
+			$recipients = array_filter(
+				$this->signRequestMapper->getByFileId($file->getId()),
+				static fn (SignRequestEntity $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN,
+			);
+		}
+		foreach ($recipients as $activated) {
+			if (!($notifyBySignRequestId[$activated->getId()] ?? false)) {
+				continue;
+			}
+			// As when the request is saved, the delivery is queued with the
+			// transaction and sent once it commits.
+			$deliveryEventId = 'sign-request-write:' . bin2hex(random_bytes(16));
+			// It replaces an invitation not sent yet, such as the one queued when
+			// this same write removed the signer who came before.
+			$this->notifications->cancelPendingInvitations($activated->getId());
+			foreach ($this->identifyMethod->getIdentifyMethodsFromSignRequestId($activated->getId()) as $methods) {
+				foreach ($methods as $identifyMethod) {
+					$identifyMethod->willNotifyUser(true);
+					$identifyMethod->notify($deliveryEventId);
+				}
+			}
+		}
+	}
+
+	/**
+	 * A signer sent back to wait may still have an invitation not sent yet, from
+	 * an earlier write or from this one. The signer is invited when the turn comes.
+	 */
+	private function cancelInvitationsOfWaitingSigners(FileEntity $file): void {
+		foreach ($this->signRequestMapper->getByFileId($file->getId()) as $signRequest) {
+			if ($signRequest->getStatusEnum() === SignRequestStatus::DRAFT) {
+				$this->notifications->cancelPendingInvitations($signRequest->getId());
+			}
+		}
+	}
+
+	private function forgetActivatedSignRequests(): void {
+		$activated = $this->activatedSignRequests;
+		$this->activatedSignRequests = [];
+		foreach ($activated as $signRequest) {
+			try {
+				$this->signRequestMapper->invalidateEntityCache($signRequest);
+			} catch (\Exception $cacheError) {
+				// The cache backend decides what it throws. It must not hide the
+				// error that rolled the write back.
+				$this->logger->warning('Unable to invalidate an activated sign request after rollback', [
+					'signRequestId' => $signRequest->getId(),
+					'exception' => $cacheError,
+				]);
+			}
+		}
+	}
+
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function saveVisibleElements(array $data, FileEntity $file): array {
 		if (empty($data['visibleElements'])) {
 			return [];
 		}
+		$this->throwIfVisibleElementsBelongToAnotherRequest($data['visibleElements'], $file);
 		$persisted = [];
 		foreach ($data['visibleElements'] as $element) {
 			if ($file->isEnvelope() && !empty($element['signRequestId'])) {
 				$envelopeSignRequest = $this->signRequestMapper->getById((int)$element['signRequestId']);
 				// Only translate if the provided SR belongs to the envelope itself
-				if ($envelopeSignRequest && $envelopeSignRequest->getFileId() === $file->getId()) {
+				if ($envelopeSignRequest->getFileId() === $file->getId()) {
 					$childrenSrs = $this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($file->getId(), (int)$element['signRequestId']);
 					foreach ($childrenSrs as $childSr) {
 						if ($childSr->getFileId() === (int)$element['fileId']) {
@@ -713,12 +926,47 @@ class RequestSignatureService {
 		return $persisted;
 	}
 
+	/**
+	 * The person may only be allowed to change this request, so everything that
+	 * an element refers to has to be part of it.
+	 */
+	private function throwIfVisibleElementsBelongToAnotherRequest(array $elements, FileEntity $file): void {
+		$fileIdsOfRequest = [$file->getId()];
+		if ($file->isEnvelope()) {
+			foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $childFile) {
+				$fileIdsOfRequest[] = $childFile->getId();
+			}
+		}
+		foreach ($elements as $element) {
+			try {
+				$fileIds = [
+					empty($element['uuid'])
+						? (int)($element['fileId'] ?? 0)
+						: $this->fileMapper->getByUuid($element['uuid'])->getId(),
+					$this->signRequestMapper->getById((int)($element['signRequestId'] ?? 0))->getFileId(),
+				];
+				if (!empty($element['elementId'])) {
+					$fileIds[] = $this->fileElementMapper->getById((int)$element['elementId'])->getFileId();
+				}
+			} catch (DoesNotExistException) {
+				$fileIds = [0];
+			}
+			if (array_diff($fileIds, $fileIdsOfRequest) !== []) {
+				// TRANSLATORS Error shown when the position of a signature refers to a document or to a signer of another signature request.
+				throw new LibresignException($this->l10n->t('The visible element does not belong to this signature request'));
+			}
+		}
+	}
+
 	public function validateNewRequestToFile(array $data): void {
 		$this->validateNewFile($data);
 		$this->validateSigners($data);
 		$this->signingRequestValidator->validateFileStatus($data);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateNewFile(array $data): void {
 		if (empty($data['name'])) {
 			// TRANSLATORS Error shown when creating a signature request without a document file name.
@@ -727,6 +975,9 @@ class RequestSignatureService {
 		$this->fileInputValidator->validateNewFile($data);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateSigners(array $data): void {
 		if (empty($data['signers'])) {
 			if (($data['status'] ?? FileStatus::ABLE_TO_SIGN->value) === FileStatus::DRAFT->value) {
@@ -758,22 +1009,20 @@ class RequestSignatureService {
 		$this->signerRemovalService->remove($fileId, $signRequestId, $notify);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function deleteRequestSignature(array $data): void {
 		if (!empty($data['uuid'])) {
-			$signatures = $this->signRequestMapper->getByFileUuid($data['uuid']);
 			$fileData = $this->fileMapper->getByUuid($data['uuid']);
 		} elseif (!empty($data['file']['fileId'])) {
 			$fileData = $this->fileMapper->getById($data['file']['fileId']);
-			$signatures = $this->signRequestMapper->getByFileId($fileData->getId());
 		} else {
 			// TRANSLATORS Error shown when a signature-request action is missing both the document identifier and the file object.
 			throw new \Exception($this->l10n->t('Please provide either UUID or File object'));
 		}
-		foreach ($signatures as $signRequest) {
-			$this->identifyMethod->deleteBySignRequestId($signRequest->getId());
-			$this->signRequestMapper->delete($signRequest);
-		}
-		$this->fileMapper->delete($fileData);
-		$this->fileElementService->deleteVisibleElements($fileData->getId());
+		// Same records as deleting the file, so an envelope takes its documents
+		// with it, but the files themselves are kept.
+		$this->fileService->delete($fileData->getId(), deleteFile: false);
 	}
 }

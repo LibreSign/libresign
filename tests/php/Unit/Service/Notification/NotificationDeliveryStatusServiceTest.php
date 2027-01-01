@@ -35,9 +35,9 @@ final class NotificationDeliveryStatusServiceTest extends TestCase {
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValueString')->with('secret')->willReturn('synthetic-secret');
 		$session = $this->createMock(IUserSession::class);
-		$session->method('getUser')->willReturn($this->createMock(IUser::class));
+		$session->method('getUser')->willReturn($this->createStub(IUser::class));
 		$this->service = new NotificationDeliveryStatusService(
-			$this->validator, $this->createMock(FileInputValidator::class),
+			$this->validator, $this->createStub(FileInputValidator::class),
 			$session, $this->requests, $this->deliveries,
 			new NotificationDeliveryKeyFactory($config),
 		);

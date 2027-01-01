@@ -817,6 +817,59 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 
 			expect(vi.mocked(emit)).toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
 		})
+
+		it('shows the refusal and keeps the positions closed when the server refuses the draft', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signer cannot be used',
+			})
+
+			await wrapper.vm.save()
+
+			expect(showError).toHaveBeenCalledWith('This signer cannot be used')
+			expect(vi.mocked(emit)).not.toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it.each([
+			['is refused without a message', () => Promise.resolve({ success: false, message: '' })],
+			['fails unexpectedly', () => Promise.reject(new Error('Unexpected failure'))],
+		])('keeps the envelope files closed and allows another attempt when the save %s', async (_situation, saveResult) => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockImplementation(saveResult)
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(false)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it('opens the envelope files after saving the draft', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ message: 'ok' })
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).not.toHaveBeenCalled()
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(true)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it('shows the refusal when the server refuses an automatic save', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signing order cannot be used',
+			})
+
+			wrapper.vm.debouncedSave()
+			wrapper.vm.debouncedSave.flush()
+			await flushPromises()
+
+			expect(showError).toHaveBeenCalledWith('This signing order cannot be used')
+		})
 	})
 
 	describe('RULE: showRequestButton permission logic', () => {
@@ -906,6 +959,30 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect(showError).toHaveBeenCalledWith('At least one signer is required')
 			expect(showSuccess).not.toHaveBeenCalled()
 			expect(wrapper.vm.showConfirmRequest).toBe(false)
+		})
+
+		it.each(['confirmRequest', 'confirmRequestSigner'])('allows another attempt after the server refuses %s', async (sendRequest) => {
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signatureFlow: 'parallel',
+				signers: [{
+					participantRole: 'signer',
+					email: 'signer@example.com',
+					signRequestId: 23,
+					signed: [],
+					status: 0,
+				}],
+			})
+			wrapper.vm.selectedSigner = filesStore.getFile()?.signers?.[0]
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signer cannot be used',
+			})
+
+			await wrapper.vm[sendRequest]()
+
+			expect(showError).toHaveBeenCalledWith('This signer cannot be used')
+			expect(wrapper.vm.hasLoading).toBe(false)
 		})
 	})
 
@@ -1762,6 +1839,115 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 
 			expect(wrapper.vm.showPreserveOrder).toBe(true)
 			expect(wrapper.vm.getSignatureFlowPayloadForSave()).toBe('ordered_numeric')
+		})
+	})
+
+	describe('RULE: a frozen request keeps the observer profile it was sent with', () => {
+		const updateObserverProfilePolicy = async (effectiveValue: boolean) => {
+			usePoliciesStore().setPolicies({
+				enable_observer_profile: createSignatureFlowPolicy({
+					policyKey: 'enable_observer_profile',
+					effectiveValue,
+					allowedValues: [true, false],
+				}),
+			})
+			await wrapper.vm.$nextTick()
+		}
+		const storedObserverProfile = (effectiveValue: boolean) => ({
+			policy_snapshot: { enable_observer_profile: { effectiveValue, sourceScope: 'system' } },
+		})
+
+		it('does not offer observers when the request was sent without the profile', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: storedObserverProfile(false),
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(false)
+		})
+
+		it('offers observers when the request was sent with the profile', async () => {
+			await updateObserverProfilePolicy(false)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: storedObserverProfile(true),
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
+		})
+
+		it('uses the first value its documents store when the envelope stores none', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				nodeType: 'envelope',
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: {},
+				files: [
+					{ id: 2, metadata: {} },
+					{ id: 3, metadata: storedObserverProfile(false) },
+					{ id: 4, metadata: storedObserverProfile(true) },
+				],
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(false)
+		})
+
+		it('keeps Observer hidden after the details load for a request sent without the profile', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: storedObserverProfile(false),
+			})
+			await updateFile({
+				policySnapshotFrozen: true,
+				observerProfileEnabled: false,
+				metadata: {},
+				detailsLoaded: true,
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(false)
+			expect(wrapper.text()).toContain('Add signer')
+		})
+
+		it('offers Observer when a later response stores the profile after the details said otherwise', async () => {
+			await updateObserverProfilePolicy(false)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				observerProfileEnabled: false,
+				metadata: {},
+				detailsLoaded: true,
+			})
+			await updateFile({ metadata: storedObserverProfile(true) })
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
+		})
+
+		it('follows the current policy when the request stores no profile', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: {},
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
+		})
+
+		it('follows the current policy while the request is a draft', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				policySnapshotFrozen: false,
+				metadata: storedObserverProfile(false),
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
 		})
 	})
 

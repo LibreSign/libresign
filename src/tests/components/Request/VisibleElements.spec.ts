@@ -11,7 +11,7 @@ import { getCapabilities } from '@nextcloud/capabilities'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import VisibleElements from '../../../components/Request/VisibleElements.vue'
 import { FILE_STATUS } from '../../../constants.js'
 
@@ -57,6 +57,7 @@ vi.mock('@nextcloud/dialogs', () => ({
 vi.mock('@nextcloud/router', () => ({
 	generateOcsUrl: vi.fn((path) => `/ocs${path}`),
 	generateUrl: vi.fn((path, params) => path.replace('{uuid}', params?.uuid ?? '')),
+	getRootUrl: vi.fn(() => ''),
 }))
 
 vi.mock('@libresign/pdf-elements', () => ({
@@ -110,6 +111,7 @@ describe('VisibleElements Component - Business Rules', () => {
 		pdfFiles: unknown[]
 		getPageHeightForFile: (fileId: number, page: number) => number | undefined
 		signerSelected: Record<string, unknown> | null
+		loading: boolean
 		modal: boolean
 		elementsLoaded: boolean
 		documentNameWithExtension: string | undefined
@@ -125,6 +127,7 @@ describe('VisibleElements Component - Business Rules', () => {
 		onSelectSigner: (signer: Record<string, unknown>) => void
 		buildVisibleElements: () => VisibleElementRecord[]
 		save: () => Promise<boolean>
+		goToSign: () => Promise<void>
 		aggregateVisibleElementsByFiles: (input: unknown) => unknown[]
 		fetchFiles: () => Promise<void>
 	}
@@ -1030,6 +1033,190 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(result[1].coordinates.page).toBe(1)
 		})
 
+		const mockEditorObjects = (objects: unknown[], objectsDocIndex = 0) => {
+			Object.defineProperty(wrapper.vm.$, 'refs', {
+				value: {
+					pdfEditor: {
+						$refs: {
+							pdfElements: {
+								getAllObjects: (docIndex: number) => (docIndex === objectsDocIndex ? objects : []),
+							},
+						},
+					},
+				},
+				configurable: true,
+			})
+		}
+
+		const savedElement = {
+			elementId: 7,
+			fileId: 10,
+			signRequestId: 101,
+			type: 'signature',
+			coordinates: { page: 1, left: 10, top: 20, width: 30, height: 40 },
+		}
+
+		it.each([
+			{
+				action: 'moving and resizing',
+				box: { x: 50, y: 60, width: 70, height: 25 },
+				expected: { left: 50, top: 60, width: 70, height: 25 },
+			},
+			{
+				action: 'clicking without moving',
+				box: { x: 39.99999999999997, y: 39.99999999999997, width: 29.99999999999998, height: 39.99999999999997 },
+				expected: { left: 40, top: 40, width: 30, height: 40 },
+			},
+			{
+				action: 'moving to fractional coordinates',
+				box: { x: 144.3, y: 130.7, width: 30.8, height: 40.6 },
+				expected: { left: 144, top: 130, width: 30, height: 40 },
+			},
+		])('saves the box coordinates after $action', ({ box, expected }) => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 2, d: [{ w: 595, h: 842 }, { w: 595, h: 842 }] },
+				signers: [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a' }] },
+				visibleElement: { ...savedElement, coordinates: { ...savedElement.coordinates, page: 2, left: 40, top: 40 } },
+				pageNumber: 2,
+				...box,
+			}])
+
+			expect(wrapper.vm.buildVisibleElements()).toEqual([{
+				type: 'signature',
+				fileId: 10,
+				signRequestId: 101,
+				elementId: 7,
+				coordinates: { page: 2, ...expected },
+			}])
+		})
+
+		it('saves a saved element for the signer it was reassigned to', () => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 1, d: [{ w: 80, h: 100 }] },
+				signers: [
+					{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any,
+					{ signRequestId: 102, identifyMethods: [{ method: 'email', value: 'b', requirement: 'optional' }] } as any,
+				],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId: 102, identifyMethods: [{ method: 'email', value: 'b' }] },
+				visibleElement: savedElement,
+				pageNumber: 1,
+				x: 10,
+				y: 20,
+				width: 30,
+				height: 40,
+			}])
+
+			const [element] = wrapper.vm.buildVisibleElements()
+			expect(element.signRequestId).toBe(102)
+			expect(element.elementId).toBe(7)
+		})
+
+		it.each([
+			{ action: 'keeps the signer', signRequestId: 101 },
+			{ action: 'saves the signer it was reassigned to', signRequestId: 102 },
+		])('keeps a saved element where it is stored while its page is not measured and $action', ({ signRequestId }) => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 1 },
+				signers: [
+					{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any,
+					{ signRequestId: 102, identifyMethods: [{ method: 'email', value: 'b', requirement: 'optional' }] } as any,
+				],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId },
+				visibleElement: savedElement,
+				pageNumber: 1,
+				x: 99,
+				y: 99,
+				width: 30,
+				height: 40,
+			}])
+
+			expect(wrapper.vm.buildVisibleElements()).toEqual([{
+				type: 'signature',
+				fileId: 10,
+				signRequestId,
+				elementId: 7,
+				coordinates: { page: 1, left: 10, top: 20, width: 30, height: 40 },
+			}])
+		})
+
+		it('keeps a saved element in its own document when only another document has a page count', () => {
+			const signers = [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any]
+			filesStore.files[1].files = [
+				{ id: 20, name: 'other', file: '/path/to/other.pdf', metadata: { p: 1, d: [{ w: 80, h: 100 }] }, signers },
+				{ id: 10, name: 'doc1', file: '/path/to/doc1.pdf', metadata: {}, signers },
+			]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId: 101 },
+				visibleElement: savedElement,
+				pageNumber: 1,
+				x: 50,
+				y: 50,
+				width: 30,
+				height: 40,
+			}], 1)
+
+			expect(wrapper.vm.buildVisibleElements()).toEqual([
+				expect.objectContaining({ elementId: 7, fileId: 10, coordinates: savedElement.coordinates }),
+			])
+		})
+
+		it.each([
+			{ order: 'after the original', copyFirst: false },
+			{ order: 'before the original', copyFirst: true },
+		])('saves a copy of a saved element listed $order as a new element and keeps the original in place', ({ copyFirst }) => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 2, d: [{ w: 80, h: 100 }, { w: 80, h: 100 }] },
+				signers: [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			const signer = { signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a' }] }
+			const original = { id: 'obj-original', visibleElementObjectId: 'obj-original', signer, visibleElement: savedElement, pageNumber: 2, x: 10, y: 20, width: 30, height: 40 }
+			// The editor's Duplicate action copies every field and gives the copy a new id.
+			// Moved to page 1, the copy is listed before the original.
+			const copy = { ...original, id: 'obj-copy', pageNumber: copyFirst ? 1 : 2, x: 22, y: 32 }
+			mockEditorObjects(copyFirst ? [copy, original] : [original, copy])
+
+			const saved = wrapper.vm.buildVisibleElements()
+
+			expect(saved).toHaveLength(2)
+			expect(saved).toContainEqual({
+				type: 'signature',
+				fileId: 10,
+				signRequestId: 101,
+				elementId: 7,
+				coordinates: { page: 2, left: 10, top: 20, width: 30, height: 40 },
+			})
+			expect(saved).toContainEqual({
+				type: 'signature',
+				fileId: 10,
+				signRequestId: 101,
+				coordinates: { page: copyFirst ? 1 : 2, left: 22, top: 32, width: 30, height: 40 },
+			})
+		})
+
 		it('falls back to the only file signer when placed object lacks signer identifiers', () => {
 			filesStore.files[1].id = 1
 			filesStore.files[1].name = 'contract'
@@ -1161,6 +1348,69 @@ describe('VisibleElements Component - Business Rules', () => {
 
 			expect(result).toBe(false)
 			expect(showError).toHaveBeenCalledWith('save failed')
+		})
+
+		it('shows the refusal and keeps the dialog open when the server refuses the positions', async () => {
+			wrapper.vm.modal = true
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockResolvedValue({
+				success: false,
+				message: 'only one visible signature is allowed',
+			})
+			Object.defineProperty(wrapper.vm.$, 'refs', {
+				value: {
+					pdfEditor: {
+						cancelAdding: vi.fn(),
+						$refs: { pdfElements: { getAllObjects: () => [] } },
+					},
+				},
+				configurable: true,
+			})
+			filesStore.files[1].files = []
+
+			const result = await wrapper.vm.save()
+
+			expect(result).toBe(false)
+			expect(showError).toHaveBeenCalledWith('only one visible signature is allowed')
+			expect(showSuccess).not.toHaveBeenCalled()
+			expect(wrapper.vm.modal).toBe(true)
+			expect(wrapper.vm.loading).toBe(false)
+		})
+	})
+
+	describe('RULE: signing from the dialog opens the sign page', () => {
+		const initialLocation = window.location
+
+		beforeEach(() => {
+			Object.defineProperty(window, 'location', {
+				configurable: true,
+				value: { pathname: '/apps/files/files/1', href: '/apps/files/files/1' },
+			})
+			filesStore.files[1].status = FILE_STATUS.ABLE_TO_SIGN
+			filesStore.files[1].signers = [{ me: true, sign_request_uuid: 'valid-uuid' }]
+		})
+
+		afterEach(() => {
+			Object.defineProperty(window, 'location', { configurable: true, value: initialLocation })
+		})
+
+		// The Files sidebar tab mounts the dialog without installing the router
+		it('goes to the sign page after saving, also without a router in the app', async () => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockResolvedValue({ message: 'saved' })
+
+			await wrapper.vm.goToSign()
+
+			expect(window.location.href).toBe('/apps/libresign/f/sign/valid-uuid/pdf')
+		})
+
+		it.each([
+			{ label: 'saving fails', save: () => Promise.reject(new Error('failed')) },
+			{ label: 'the server refuses the positions', save: () => Promise.resolve({ success: false, message: 'refused' }) },
+		])('stays on the page when $label', async ({ save }) => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockImplementation(save)
+
+			await wrapper.vm.goToSign()
+
+			expect(window.location.href).toBe('/apps/files/files/1')
 		})
 	})
 

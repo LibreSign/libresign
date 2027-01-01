@@ -29,7 +29,7 @@ final class SigningWorkflowStatusResolverTest extends TestCase {
 	private SignatureRejectionPolicyService&MockObject $signatureRejectionPolicyService;
 	private SignatureRejectionBehavior $rejectionBehavior = SignatureRejectionBehavior::CANCEL;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->signatureRejectionPolicyService = $this->createMock(SignatureRejectionPolicyService::class);

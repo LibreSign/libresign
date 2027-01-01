@@ -41,7 +41,6 @@ class IdentifyMethodMapper extends QBMapper {
 		$cursor = $qb->executeQuery();
 		$this->methodsBySignRequest[$signRequestId] = [];
 		while ($row = $cursor->fetch()) {
-			/** @var IdentifyMethod */
 			$this->methodsBySignRequest[$signRequestId][] = $this->mapRowToEntity($row);
 		}
 		return $this->methodsBySignRequest[$signRequestId];
@@ -52,13 +51,13 @@ class IdentifyMethodMapper extends QBMapper {
 	 * @return array<int, IdentifyMethod[]>
 	 */
 	public function getIdentifyMethodsFromSignRequestIds(array $signRequestIds): array {
-		if (empty($signRequestIds)) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 
 		$missing = array_diff($signRequestIds, array_keys($this->methodsBySignRequest));
 
-		if (!empty($missing)) {
+		if ($missing !== []) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('im.*')
 				->from('libresign_identify_method', 'im')
@@ -73,7 +72,52 @@ class IdentifyMethodMapper extends QBMapper {
 			$cursor->closeCursor();
 		}
 
-		return array_map(fn ($id) => $this->methodsBySignRequest[$id] ?? [], $signRequestIds);
+		return array_map(fn (int $id) => $this->methodsBySignRequest[$id] ?? [], $signRequestIds);
+	}
+
+	/**
+	 * Count one more attempt of verification code, before verifying it, in a
+	 * single statement: parallel requests can't try more than the maximum.
+	 *
+	 * @return bool false when the maximum was already reached
+	 */
+	public function registerCodeAttempt(int $id, int $maxAttempts, \DateTime $now): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_identify_method')
+			->set('attempts', $qb->func()->add('attempts', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)))
+			->set('code_attempt_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lt('attempts', $qb->createNamedParameter($maxAttempts, IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement() === 1;
+	}
+
+	/**
+	 * @param \DateTime|null $lastAttemptBefore Only when the last attempt is older than this date
+	 */
+	public function resetCodeAttempts(int $id, ?\DateTime $lastAttemptBefore = null): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_identify_method')
+			->set('attempts', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+			->set('code_attempt_at', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		if ($lastAttemptBefore instanceof \DateTime) {
+			$qb->andWhere($qb->expr()->orX(
+				$qb->expr()->isNull('code_attempt_at'),
+				$qb->expr()->lt('code_attempt_at', $qb->createNamedParameter($lastAttemptBefore, IQueryBuilder::PARAM_DATETIME_MUTABLE)),
+			));
+		}
+		$qb->executeStatement();
+	}
+
+	public function countCodeAttempts(int $id): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('attempts')
+			->from('libresign_identify_method')
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		$cursor = $qb->executeQuery();
+		$attempts = (int)$cursor->fetchOne();
+		$cursor->closeCursor();
+		return $attempts;
 	}
 
 	public function neutralizeDeletedUser(string $userId, string $displayName): void {

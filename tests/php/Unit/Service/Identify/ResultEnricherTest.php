@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ResultEnricherTest extends TestCase {
+final class ResultEnricherTest extends TestCase {
 	private ResultEnricher $enricher;
 	private IUserSession&MockObject $userSession;
 	private IUserManager&MockObject $userManager;
@@ -65,6 +65,26 @@ class ResultEnricherTest extends TestCase {
 		$this->assertEquals('account', $result[0]['method']);
 		$this->assertFalse($result[0]['isNoUser']);
 		$this->assertEquals('account', $result[0]['iconName']);
+	}
+
+	public function testAddHerselfAccountWithoutEmailKeepsSubnameAsString(): void {
+		$this->userSession->method('getUser')
+			->willReturn($this->currentUser);
+		$this->currentUser->method('getUID')
+			->willReturn('admin');
+		$this->currentUser->method('getDisplayName')
+			->willReturn('admin');
+		$this->currentUser->method('getEMailAddress')
+			->willReturn(null);
+
+		$this->accountMethod->method('getSettings')
+			->willReturn(['enabled' => true]);
+
+		$result = $this->enricher->addHerselfAccount([], 'admin');
+
+		$this->assertCount(1, $result);
+		$this->assertSame('admin', $result[0]['identify']);
+		$this->assertSame('', $result[0]['subname']);
 	}
 
 	#[DataProvider('providerAddHerselfAccountDisabledOrDuplicate')]

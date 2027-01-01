@@ -123,6 +123,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import PdfEditor from '../PdfEditor/PdfEditor.vue'
 import Signer from '../Signers/Signer.vue'
 import { FILE_STATUS } from '../../constants.js'
+import router from '../../router/router.ts'
 import {
 	aggregateVisibleElementsByFiles,
 	findFileById,
@@ -134,6 +135,7 @@ import {
 import { useFilesStore } from '../../store/files.js'
 import { isSigningParticipant } from '../../utils/participantRole.ts'
 import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
+import { ownsSavedVisibleElement } from '../PdfEditor/pdfEditorModel.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>
@@ -163,6 +165,7 @@ type PdfObject = {
 	height: number
 	signer?: SignerSummaryRecord | null
 	visibleElement?: VisibleElementRecord | null
+	visibleElementObjectId?: string
 	documentIndex?: number
 	pageNumber: number
 }
@@ -189,7 +192,7 @@ type FilesStore = Pick<ReturnType<typeof useFilesStore>, 'loading' | 'getFile' |
 	loading: boolean
 	getFile: ReturnType<typeof useFilesStore>['getFile']
 	getEditableFile: ReturnType<typeof useFilesStore>['getEditableFile']
-	saveOrUpdateSignatureRequest: (payload: { visibleElements: EditableVisibleElementPayload[] }) => Promise<{ message: string }>
+	saveOrUpdateSignatureRequest: (payload: { visibleElements: EditableVisibleElementPayload[] }) => Promise<{ message: string, success?: boolean }>
 	canRequestSign: boolean
 	canSign: ReturnType<typeof useFilesStore>['canSign']
 	isObservingOnly: ReturnType<typeof useFilesStore>['isObservingOnly']
@@ -895,10 +898,7 @@ function handleDeleteSigner(object: unknown) {
 async function goToSign() {
 	const uuid = getSigningRouteUuid(document.value)
 	if (await save()) {
-		const route = instance?.proxy?.$router.resolve({ name: 'SignPDF', params: { uuid } })
-		if (route?.href) {
-			window.location.href = route.href
-		}
+		window.location.href = router.resolve({ name: 'SignPDF', params: { uuid } }).href
 	}
 }
 
@@ -910,6 +910,11 @@ async function save() {
 
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ visibleElements })
+		if (response.success === false) {
+			showError(response.message)
+			loading.value = false
+			return false
+		}
 		const successMessage = typeof response.message === 'string' && response.message.length > 0
 			? response.message
 			: t('libresign', 'Settings saved')
@@ -1019,73 +1024,102 @@ function buildVisibleElements() {
 				return
 			}
 
-			if (object.visibleElement?.fileId !== undefined
+			const placed = buildPlacedVisibleElement(object, docIndex, currentFiles)
+			if (placed) {
+				visibleElements.push(placed)
+				return
+			}
+
+			// Keep a saved element where it is stored when its page is not measured
+			// yet, so saving does not drop it. Its signer may still have changed.
+			if (object.visibleElement
+				&& ownsSavedVisibleElement(object)
+				&& object.visibleElement.fileId !== undefined
 				&& object.visibleElement?.signRequestId !== undefined
 				&& object.visibleElement?.coordinates) {
+				const { fileId } = object.visibleElement
+				const storedFile = currentFiles.find((file) => file.id === fileId)
+				const signRequestId = storedFile ? resolveVisibleElementSignRequestId(object, storedFile) : null
 				visibleElements.push({
 					type: 'signature',
-					fileId: object.visibleElement.fileId,
-					signRequestId: object.visibleElement.signRequestId,
+					fileId,
+					signRequestId: signRequestId ?? object.visibleElement.signRequestId,
 					...(object.visibleElement.elementId !== undefined ? { elementId: object.visibleElement.elementId } : {}),
 					coordinates: {
 						...object.visibleElement.coordinates,
 					},
 				})
-				return
 			}
-
-			let globalPageNumber = object.pageNumber
-			const pageInfos = Object.keys(filePagesMap.value).map((page) => filePagesMap.value[Number(page)])
-			for (const info of pageInfos) {
-				if (info.fileIndex === docIndex) {
-					globalPageNumber = info.startPage + object.pageNumber - 1
-					break
-				}
-			}
-
-			const pageInfo = filePagesMap.value[globalPageNumber]
-			if (!pageInfo) {
-				return
-			}
-			const pageHeight = getPageHeightForFile(pageInfo.id, object.pageNumber)
-			if (!pageHeight) {
-				return
-			}
-
-			const coordinates = {
-				page: globalPageNumber,
-				width: Math.floor(object.width),
-				height: Math.floor(object.height),
-				left: Math.floor(object.x),
-				top: Math.floor(object.y),
-			}
-
-			const targetFileId = pageInfo.id
-			const pageNumber = globalPageNumber - pageInfo.startPage + 1
-
-			const fileInfo = currentFiles.find((file) => file.id === targetFileId)
-			if (!fileInfo) {
-				return
-			}
-			const signRequestId = resolveVisibleElementSignRequestId(object, fileInfo)
-			if (signRequestId === null) {
-				return
-			}
-
-			visibleElements.push({
-				type: 'signature',
-				fileId: targetFileId,
-				signRequestId,
-				...(object.visibleElement?.elementId !== undefined ? { elementId: object.visibleElement.elementId } : {}),
-				coordinates: {
-					...coordinates,
-					page: pageNumber,
-				},
-			})
 		})
 	}
 
 	return visibleElements
+}
+
+/**
+ * Where the element is now in the editor: its page, position, size and
+ * signer, which the requester may have changed since it was saved.
+ */
+function buildPlacedVisibleElement(
+	object: PdfObject,
+	docIndex: number,
+	currentFiles: EditableRequestChildFile[],
+): EditableVisibleElementPayload | null {
+	let globalPageNumber = object.pageNumber
+	const pageInfos = Object.keys(filePagesMap.value).map((page) => filePagesMap.value[Number(page)])
+	for (const info of pageInfos) {
+		if (info.fileIndex === docIndex) {
+			globalPageNumber = info.startPage + object.pageNumber - 1
+			break
+		}
+	}
+
+	// Without a page count, this document has no pages in the map and the number
+	// can match a page of another document.
+	const pageInfo = filePagesMap.value[globalPageNumber]
+	if (!pageInfo || pageInfo.fileIndex !== docIndex) {
+		return null
+	}
+	const pageHeight = getPageHeightForFile(pageInfo.id, object.pageNumber)
+	if (!pageHeight) {
+		return null
+	}
+
+	// A click can return a whole PDF point just below its original value after scaling.
+	const tolerance = 0.001
+	const coordinates = {
+		page: globalPageNumber,
+		width: Math.floor(object.width + tolerance),
+		height: Math.floor(object.height + tolerance),
+		left: Math.floor(object.x + tolerance),
+		top: Math.floor(object.y + tolerance),
+	}
+
+	const targetFileId = pageInfo.id
+	const pageNumber = globalPageNumber - pageInfo.startPage + 1
+
+	const fileInfo = currentFiles.find((file) => file.id === targetFileId)
+	if (!fileInfo) {
+		return null
+	}
+	const signRequestId = resolveVisibleElementSignRequestId(object, fileInfo)
+	if (signRequestId === null) {
+		return null
+	}
+
+	return {
+		type: 'signature',
+		fileId: targetFileId,
+		signRequestId,
+		// A copy of a saved element is saved as a new element.
+		...(object.visibleElement?.elementId !== undefined && ownsSavedVisibleElement(object)
+			? { elementId: object.visibleElement.elementId }
+			: {}),
+		coordinates: {
+			...coordinates,
+			page: pageNumber,
+		},
+	}
 }
 
 onMounted(() => {

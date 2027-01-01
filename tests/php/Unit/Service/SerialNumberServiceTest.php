@@ -15,7 +15,7 @@ use OCA\Libresign\Service\SerialNumberService;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class SerialNumberServiceTest extends TestCase {
+final class SerialNumberServiceTest extends TestCase {
 	private CrlMapper&MockObject $crlMapper;
 	private SerialNumberService $service;
 
@@ -51,6 +51,6 @@ class SerialNumberServiceTest extends TestCase {
 		);
 
 		$this->assertNotSame('', $serial);
-		$this->assertSame(1, preg_match('/^[0-9]+$/', $serial));
+		$this->assertMatchesRegularExpression('/^[0-9]+$/', $serial);
 	}
 }

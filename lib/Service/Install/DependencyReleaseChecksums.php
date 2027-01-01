@@ -14,17 +14,17 @@ use OCA\Libresign\Exception\LibresignException;
 final class DependencyReleaseChecksums {
 	// Digest order: x64 Linux, x64 Alpine, aarch64 Linux, aarch64 Alpine.
 	// renovate: datasource=custom.temurin21 depName=adoptium/temurin21-binaries
-	public const string JAVA_VERSION = '21.0.8+9';
-	private const string JAVA_SHA256 = '968c283e104059dae86ea1d670672a80170f27a39529d815843ec9c1f0fa2a03:f499e2d5c596fd531c8427b2fb207c9eeabed783adad32aeed64b03dd476a231:f54f6e2a907c4aef95ce6d7388474c6d5d87ae87899dd309561672bcfda9121e:f495749fce8d8974323f30428c1183168f90592dc90bb94c96edab33ffccc94e';
+	public const string JAVA_VERSION = '21.0.13.1+2';
+	private const string JAVA_SHA256 = '18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0:72835f41a468ae949fc058f8ec6a73d303ca3e5ea165621e08aacb36bb537bba:52bc58323d9266538a6361a3cf8365fc1186dd9510d7f33f623681c4aabb7e72:0236751150c82f1ef91be8cc32a36091a95e97650285fea848f2bb82311e5da7';
 
 	// Digest order: amd64, arm64.
 	// renovate: datasource=custom.cfssl depName=cloudflare/cfssl
-	public const string CFSSL_VERSION = '1.7.0';
-	private const string CFSSL_SHA256 = '0f35f42860362c109da24acb16f87e1857f005dfc4b531693993e74433209424:ff898d779d3b59c18013a82d30586778318e5dabad9b9955d6e99c4068aad119';
+	public const string CFSSL_VERSION = '1.7.2';
+	private const string CFSSL_SHA256 = '1b48416f782180ba3b9bb5ac5be2612a430008d0455a108149db26b0a94ad200:2cac637448ff67eb4d81a8305ada466fa5fb14c4ec1eef6d31794722c3f1860c';
 
 	// renovate: datasource=custom.jsignpdf depName=intoolswetrust/jsignpdf
-	public const string JSIGNPDF_VERSION = '3.1.0';
-	private const string JSIGNPDF_SHA256 = 'd1b4b1b2a40c5617b009b40b427047ad77b41e6d3ea367f84ea34035cd35263d';
+	public const string JSIGNPDF_VERSION = '3.3.0';
+	private const string JSIGNPDF_SHA256 = '9061379000534f30f6b06d7d2d12a68e07953c5303156f0b6167aced3d950d5b';
 
 	public static function sha256(string $artifact): string {
 		$javaVersion = str_replace('+', '_', self::JAVA_VERSION);

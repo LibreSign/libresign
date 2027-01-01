@@ -11,6 +11,7 @@ namespace OCA\Libresign\Handler\SignEngine\JSignPdf;
 use Imagick;
 use ImagickPixel;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
@@ -32,16 +33,11 @@ use OCP\ITempManager;
 use Psr\Log\LoggerInterface;
 
 class JSignPdfHandler extends Pkcs12Handler {
-	private const float MIN_PDF_VERSION = 1.2;
-	private const string TARGET_OLD_PDF_VERSION = '1.3';
-	private const string TARGET_PDF_VERSION_SHA256 = '1.6';
 	private const int PAGE_FIRST = 1;
 	private const int SCALE_FACTOR_MIN = 5;
 
-	/** @var JSignPDF */
-	private $jSignPdf;
-	/** @var JSignParam */
-	private $jSignParam;
+	private ?JSignPDF $jSignPdf = null;
+	private ?\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam $jSignParam = null;
 	private array $parsedSignatureText = [];
 
 	public function __construct(
@@ -64,9 +60,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 	}
 
 	public function getJSignPdf(): JSignPDF {
-		if (!$this->jSignPdf) {
+		if (!$this->jSignPdf instanceof JSignPDF) {
 			// @codeCoverageIgnoreStart
-			$this->setJSignPdf(new JSignPDF());
+			$this->jSignPdf = new JSignPDF();
 			// @codeCoverageIgnoreEnd
 		}
 		return $this->jSignPdf;
@@ -76,7 +72,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 	 * @psalm-suppress MixedReturnStatement
 	 */
 	public function getJSignParam(): JSignParam {
-		if (!$this->jSignParam) {
+		if (!$this->jSignParam instanceof JSignParam) {
 			$javaPath = $this->javaHelper->getJavaPath();
 			$tempPath = $this->appConfig->getValueString(Application::APP_ID, 'jsignpdf_temp_path', sys_get_temp_dir() . DIRECTORY_SEPARATOR);
 			if (!is_writable($tempPath)) {
@@ -152,54 +148,13 @@ class JSignPdfHandler extends Pkcs12Handler {
 		fclose($file);
 	}
 
-	private function extractPdfVersion(string $content): ?float {
-		if (!preg_match('/^%PDF-(?<version>\d+(\.\d+)?)/', $content, $match)) {
-			return null;
-		}
-		return (float)$match['version'];
-	}
-
-	/**
-	 * Normalizes very old PDFs (1.0/1.1) to 1.3.
-	 * Rationale: JSignPDF enum PdfVersion only defines 1.2+; for 1.0/1.1,
-	 * PdfVersion.fromCharVersion(...) returns null and SignerLogic.signFile() NPEs.
-	 * See JSignPDF 2.3.0 sources: types/PdfVersion.java and SignerLogic.signFile().
-	 */
-	private function normalizePdfVersion(string $content): string {
-		$version = $this->extractPdfVersion($content);
-		if ($version === null) {
-			return $content;
-		}
-
-		// Convert very old PDFs (< 1.2) to 1.3 to avoid JSignPDF NullPointerException
-		if ($this->isVeryOldPdfVersion($version)) {
-			return $this->replacePdfVersion($content, self::TARGET_OLD_PDF_VERSION);
-		}
-
-		// Convert PDFs < 1.6 to 1.6 if using SHA-256 (the default hash algorithm)
-		// This prevents "The chosen hash algorithm (SHA-256) requires a newer PDF version" error
-		if ($this->hashAlgorithmResolver->requiresPdfVersionUpgradeForSha256($version)) {
-			return $this->replacePdfVersion($content, self::TARGET_PDF_VERSION_SHA256);
-		}
-
-		return $content;
-	}
-
-	private function isVeryOldPdfVersion(float $version): bool {
-		return $version > 0 && $version < self::MIN_PDF_VERSION;
-	}
-
-	private function replacePdfVersion(string $content, string $newVersion): string {
-		return (string)preg_replace('/^%PDF-\d+(\.\d+)?/', '%PDF-' . $newVersion, $content, 1);
-	}
-
 	private function getCertificationLevel(): ?string {
 		$level = $this->getDocMdpLevel();
-		if ($level === null && $this->docMdpConfigService->isEnabled()) {
+		if (!$level instanceof DocMdpLevel && $this->docMdpConfigService->isEnabled()) {
 			$level = $this->docMdpConfigService->getLevel();
 		}
 
-		return $level !== null && $level->isCertifying() ? $level->name : null;
+		return $level instanceof DocMdpLevel && $level->isCertifying() ? $level->name : null;
 	}
 
 	#[\Override]
@@ -213,19 +168,21 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	#[\Override]
 	public function getSignedContent(): string {
-		$normalizedPdf = $this->normalizePdfVersion($this->getInputFile()->getContent());
-		$hashAlgorithm = $this->hashAlgorithmResolver->forSignature($this->extractPdfVersion($normalizedPdf));
+		$pdfContent = $this->getInputFile()->getContent();
+		$hashAlgorithm = $this->hashAlgorithmResolver->forSignature();
 		// Options only accumulate on the params, so a reused handler would carry
 		// the certification level of the previous document into this one.
 		$this->jSignParam = null;
+		// The same goes for the text of the stamp, which names the signer.
+		$this->parsedSignatureText = [];
 		$param = $this->getJSignParam();
 		$param->setCertificate($this->getCertificate())
-			->setPdf($normalizedPdf)
+			->setPdf($pdfContent)
 			->setPassword($this->getPassword());
 
 		$parameters = [];
 		$certificationLevel = $this->getCertificationLevel();
-		if ($certificationLevel !== null && !$this->getVisibleElements() && !$this->hasExistingSignatures($normalizedPdf)) {
+		if ($certificationLevel !== null && !$this->getVisibleElements() && !$this->hasExistingSignatures($pdfContent)) {
 			$parameters['-cl'] = $certificationLevel;
 		}
 		$parameters += $this->getTsaParameters();
@@ -235,7 +192,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 			$param->setTsaPassword($tsaPassword);
 		}
 
-		$signed = $this->signUsingVisibleElements($normalizedPdf, $hashAlgorithm);
+		$signed = $this->signUsingVisibleElements($pdfContent, $hashAlgorithm);
 		if ($signed) {
 			return $signed;
 		}
@@ -246,9 +203,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 		return $this->signWrapper($jSignPdf);
 	}
 
-	private function signUsingVisibleElements(string $normalizedPdf, string $hashAlgorithm): string {
+	private function signUsingVisibleElements(string $pdfContent, string $hashAlgorithm): string {
 		$visibleElements = $this->getVisibleElements();
-		if ($visibleElements) {
+		if ($visibleElements !== []) {
 			$signed = '';
 			$jSignPdf = $this->getJSignPdf();
 
@@ -281,7 +238,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 			}
 
 			$certificationLevel = $this->getCertificationLevel();
-			$applyCertification = $certificationLevel !== null && !$this->hasExistingSignatures($normalizedPdf);
+			$applyCertification = $certificationLevel !== null && !$this->hasExistingSignatures($pdfContent);
 			$elementIndex = 0;
 
 			$originalParam = $this->getJSignParam();
@@ -364,10 +321,10 @@ class JSignPdfHandler extends Pkcs12Handler {
 					$param->addJSignParameters(['-cl' => $certificationLevel]);
 				}
 				$param->addJSignParameters($this->toJSignParameters($params));
-				$param->setPdf($normalizedPdf);
+				$param->setPdf($pdfContent);
 				$jSignPdf->setParam($param);
 				$signed = $this->signWrapper($jSignPdf);
-				$normalizedPdf = $signed;
+				$pdfContent = $signed;
 			}
 			return $signed;
 		}
@@ -396,10 +353,6 @@ class JSignPdfHandler extends Pkcs12Handler {
 				$this->getPassword(),
 				$normalizedCertificate,
 			);
-
-		if (!is_array($result)) {
-			throw new \RuntimeException('Failed to read certificate data');
-		}
 
 		if ($normalizedCertificate !== null) {
 			$this->setCertificate($normalizedCertificate);
@@ -447,8 +400,8 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$background->setImageFormat('png');
 		$signature->setImageFormat('png');
 
-		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
-		$signature->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
+		$signature->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 
 		$background->resizeImage(
 			(int)$canvasWidth,
@@ -469,7 +422,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$canvas = new Imagick();
 		$canvas->newImage((int)$canvasWidth, (int)$canvasHeight, new ImagickPixel('transparent'));
 		$canvas->setImageFormat('png32');
-		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 
 		$bgX = (int)(($canvasWidth - $background->getImageWidth()) / 2);
 		$bgY = (int)(($canvasHeight - $background->getImageHeight()) / 2);
@@ -504,7 +457,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 		$background = new Imagick($backgroundPath);
 		$background->setImageFormat('png');
-		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 		$background->resizeImage(
 			$canvasWidth,
 			$canvasHeight,
@@ -516,7 +469,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$canvas = new Imagick();
 		$canvas->newImage($canvasWidth, $canvasHeight, new ImagickPixel('transparent'));
 		$canvas->setImageFormat('png32');
-		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 
 		$bgX = (int)(($canvasWidth - $background->getImageWidth()) / 2);
 		$bgY = (int)(($canvasHeight - $background->getImageHeight()) / 2);
@@ -650,9 +603,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 			$this->logger->error('Error at JSignPdf side. LibreSign can not do nothing. Follow the error message: ' . $errorMessage);
 
 			$this->checkTsaError($errorMessage);
-			$this->checkHashAlgorithmError($errorMessage);
+			$this->checkMissingGlyphsError($errorMessage);
 
-			throw new \Exception($errorMessage);
+			throw new \Exception($errorMessage, previous: $th);
 		}
 	}
 
@@ -692,22 +645,26 @@ class JSignPdfHandler extends Pkcs12Handler {
 			return null;
 		}
 
-		$endpoint = isset($matches['url']) && $matches['url'] !== '' ? ': ' . $matches['url'] : '.';
+		$endpoint = isset($matches['url']) ? ': ' . $matches['url'] : '.';
 		return 'Timestamp Authority (TSA) rejected the request with HTTP status ' . $matches['status'] . $endpoint . "\n"
 			. 'The server was reached, so this is not a DNS/network/firewall problem.' . "\n"
 			. 'Check what the authority expects: hash algorithm, policy OID and authentication.';
 	}
 
-	private function checkHashAlgorithmError(string $errorMessage): void {
-		$rows = str_getcsv($errorMessage);
-		$hashAlgorithm = array_filter($rows, fn ($r): bool => str_contains((string)$r, 'The chosen hash algorithm'));
-
-		if (!empty($hashAlgorithm)) {
-			$hashAlgorithm = current($hashAlgorithm);
-			$hashAlgorithm = trim((string)$hashAlgorithm, 'INFO ');
-			$hashAlgorithm = str_replace('\"', '"', $hashAlgorithm);
-			$hashAlgorithm = preg_replace('/\.( )/', ".\n", $hashAlgorithm);
-			throw new LibresignException($hashAlgorithm);
+	/**
+	 * JSignPdf refuses to sign when its fonts have no glyph for a character of
+	 * the visible text, and suggests a menu that only its desktop app has. The
+	 * wrapper reports the output of JSignPdf as JSON.
+	 */
+	private function checkMissingGlyphsError(string $errorMessage): void {
+		if (!preg_match('/can not display these characters of the visible signature text: (?<characters>.+?)\. Choose a TrueType font/su', $errorMessage, $matches)) {
+			return;
 		}
+
+		$characters = json_decode('"' . $matches['characters'] . '"') ?? $matches['characters'];
+		throw new LibresignException(
+			'The visible signature has characters that no available font can display: ' . $characters . "\n"
+			. 'Ask the administrator to remove them from the signature text or to use a stamp without text.',
+		);
 	}
 }

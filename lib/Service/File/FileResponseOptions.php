@@ -85,7 +85,7 @@ class FileResponseOptions {
 	 * @param array<string, array<\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod>> $identifyMethodsOfSigner
 	 */
 	public function isViewerOfSigner(array $identifyMethodsOfSigner): bool {
-		if ($this->me === null && $this->identifyMethodId === null) {
+		if (!$this->me instanceof IUser && $this->identifyMethodId === null) {
 			return false;
 		}
 		$uid = $this->me?->getUID();
@@ -112,6 +112,18 @@ class FileResponseOptions {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the authenticated account belongs to the signer. Unlike
+	 * isViewerOfSigner(), opening the signing link is not enough: whoever
+	 * receives the link can do that without proving to be the signer.
+	 *
+	 * @param array<string, array<\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod>> $identifyMethodsOfSigner
+	 */
+	public function isAuthenticatedAsSigner(array $identifyMethodsOfSigner): bool {
+		return $this->me instanceof IUser
+			&& (clone $this)->setIdentifyMethodId(null)->isViewerOfSigner($identifyMethodsOfSigner);
 	}
 
 	public function setMe(?IUser $user): self {

@@ -13,21 +13,19 @@ use OCA\Libresign\Handler\TemplateVariables;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * @internal
  */
 final class TemplateVariablesTest extends TestCase {
 	private TemplateVariables $variables;
-	private IL10N&MockObject $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(fn ($text) => $text);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(fn (string $text): string => $text);
 
-		$this->variables = new TemplateVariables($this->l10n);
+		$this->variables = new TemplateVariables($l10n);
 	}
 
 	public static function provideValidValues(): array {
@@ -49,10 +47,10 @@ final class TemplateVariablesTest extends TestCase {
 		$setter = 'set' . ucfirst($variable);
 		$getter = 'get' . ucfirst($variable);
 
-		$result = $this->variables->$setter($value);
+		$result = $this->variables->{$setter}($value);
 		$this->assertSame($this->variables, $result);
 
-		$this->assertSame($value, $this->variables->$getter());
+		$this->assertSame($value, $this->variables->{$getter}());
 
 		$this->assertTrue($this->variables->has($variable));
 	}
@@ -86,7 +84,7 @@ final class TemplateVariablesTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage("Template variable 'invalidVar' is not allowed");
 
-		$this->variables->$method('value');
+		$this->variables->{$method}('value');
 	}
 
 	public function testMergeRejectsInvalidVariables(): void {
@@ -110,7 +108,7 @@ final class TemplateVariablesTest extends TestCase {
 		$this->expectExceptionMessage("must be of type {$expected}, got {$actual}");
 
 		$method = 'set' . ucfirst($variable);
-		$this->variables->$method($value);
+		$this->variables->{$method}($value);
 	}
 
 	#[DataProvider('provideInvalidTypes')]

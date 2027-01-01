@@ -33,7 +33,7 @@ use OCP\IL10N;
  */
 class TemplateVariables {
 	private array $variables = [];
-	private array $variablesMetadata = [];
+	private array $variablesMetadata;
 
 	public function __construct(
 		private IL10N $l10n,
@@ -106,6 +106,7 @@ class TemplateVariables {
 	}
 
 	/**
+	 * @param array<int, mixed> $args
 	 * @throws \InvalidArgumentException if trying to access non-whitelisted variable or wrong type
 	 */
 	public function __call(string $method, array $args): mixed {

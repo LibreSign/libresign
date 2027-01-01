@@ -17,6 +17,7 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\SigningErrorHandler;
 use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\EmailSignerElementsService;
+use OCA\Libresign\Service\IdentifyMethod\AbstractIdentifyMethod;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionService;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\Signing\SigningPreparationService;
@@ -29,6 +30,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -37,7 +39,7 @@ final class SignFileControllerTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private IUserSession&MockObject $userSession;
-	private SigningRequestValidator&MockObject $signingRequestValidator;
+	private SigningRequestValidator&Stub $signingRequestValidator;
 	private SignFileService&MockObject $signFileService;
 	private LoggerInterface&MockObject $logger;
 	private EmailSignerElementsService&MockObject $emailSignerElementsService;
@@ -51,7 +53,7 @@ final class SignFileControllerTest extends TestCase {
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
+		$this->signingRequestValidator = $this->createStub(SigningRequestValidator::class);
 		$this->signFileService = $this->createMock(SignFileService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->emailSignerElementsService = $this->createMock(EmailSignerElementsService::class);
@@ -88,8 +90,8 @@ final class SignFileControllerTest extends TestCase {
 			$this->signingPreparationService,
 			$this->workerConfiguration,
 			$this->asyncSigningService,
-			$this->createMock(SigningErrorHandler::class),
-			$this->createMock(SignatureRejectionService::class),
+			$this->createStub(SigningErrorHandler::class),
+			$this->createStub(SignatureRejectionService::class),
 			$this->emailSignerElementsService,
 			$this->logger,
 		);
@@ -142,7 +144,7 @@ final class SignFileControllerTest extends TestCase {
 	}
 
 	public function testRequestCodeBySignerUuidWithoutIdDocApprovalKeepsTheSignerLookup(): void {
-		$this->request->method('getParam')->willReturnMap([
+		$this->request->expects($this->atLeast(1))->method('getParam')->willReturnMap([
 			['idDocApproval', null, null],
 		]);
 
@@ -318,18 +320,19 @@ final class SignFileControllerTest extends TestCase {
 	public function testInvalidCredentialsDoNotSaveEvenWithConsent(): void {
 		$this->prepareSigning();
 		$this->signingPreparationService = $this->createMock(SigningPreparationService::class);
-		$this->signingPreparationService->expects($this->once())->method('prepare')->willThrowException(new \RuntimeException('Invalid code'));
+		$this->signingPreparationService->expects($this->once())->method('prepare')->willThrowException(new LibresignException('Invalid code', AbstractIdentifyMethod::CODE_INVALID_TOKEN));
 		$this->emailSignerElementsService->expects($this->never())->method('prepareSignature');
 		$this->emailSignerElementsService->expects($this->never())->method('saveSignature');
 
 		$response = $this->getController()->signBySignerUuid('signer-uuid', 'email', saveSignature: true);
 
 		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		$this->assertTrue($response->isThrottled(), 'Every wrong code has to slow down the next request');
 	}
 
 	public function testAccountSignersDoNotUseEmailSignatureStorage(): void {
 		$this->prepareSigning();
-		$this->userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(IUser::class));
 		$this->emailSignerElementsService->expects($this->never())->method('prepareSignature');
 		$this->emailSignerElementsService->expects($this->never())->method('saveSignature');
 

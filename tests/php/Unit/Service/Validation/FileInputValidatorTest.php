@@ -22,24 +22,22 @@ use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FileInputValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private IL10N $l10n;
 	private SignRequestMapper $signRequestMapper;
 	private FileMapper $fileMapper;
 	private IMimeTypeDetector $mimeTypeDetector;
 	private FolderService $folderService;
 	private FileInputValidator $validator;
 
-	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->validator = new FileInputValidator(
-			$this->l10n,
+			$l10n,
 			$this->signRequestMapper,
 			$this->fileMapper,
 			$this->mimeTypeDetector,
@@ -148,7 +146,7 @@ final class FileInputValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = new LibresignFile();
 		$file->setUserId('owner');
 		$this->fileMapper->method('getByNodeId')->with(10)->willReturn($file);
-		$this->folderService->expects($this->once())->method('getReadableNodeById')->with('owner', 10)->willReturn($this->createMock(File::class));
+		$this->folderService->expects($this->once())->method('getReadableNodeById')->with('owner', 10)->willReturn($this->createStub(File::class));
 
 		$this->validator->validateIfNodeIdExists(10);
 	}

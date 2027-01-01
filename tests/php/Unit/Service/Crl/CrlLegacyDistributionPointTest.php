@@ -15,6 +15,7 @@ use OCA\Libresign\Service\Crl\Ldap\LdapCrlDownloader;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CrlValidation\CrlValidationPolicy;
+use OCP\Http\Client\IClientService;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -41,12 +42,12 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('linkToRouteAbsolute')->willReturn($templateUrl);
-		$tempManager = $this->createMock(ITempManager::class);
-		$logger = $this->createMock(LoggerInterface::class);
-		$cache = $this->createMock(ICache::class);
+		$tempManager = $this->createStub(ITempManager::class);
+		$logger = $this->createStub(LoggerInterface::class);
+		$cache = $this->createStub(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($cache);
-		$ldapDownloader = $this->createMock(LdapCrlDownloader::class);
+		$ldapDownloader = $this->createStub(LdapCrlDownloader::class);
 
 		$checker = new CrlRevocationChecker(
 			$config,
@@ -56,6 +57,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 			$logger,
 			$cacheFactory,
 			$ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 
 		$result = $checker->validate([$url], '');
@@ -78,12 +80,12 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('linkToRouteAbsolute')->willReturn('https://cloud.example.com/nextcloud/apps/libresign/crl/libresign_INSTANCEID_999999_ENGINETYPE.crl');
-		$tempManager = $this->createMock(ITempManager::class);
-		$logger = $this->createMock(LoggerInterface::class);
-		$cache = $this->createMock(ICache::class);
+		$tempManager = $this->createStub(ITempManager::class);
+		$logger = $this->createStub(LoggerInterface::class);
+		$cache = $this->createStub(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($cache);
-		$ldapDownloader = $this->createMock(LdapCrlDownloader::class);
+		$ldapDownloader = $this->createStub(LdapCrlDownloader::class);
 
 		$checker = new CrlRevocationChecker(
 			$config,
@@ -93,6 +95,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 			$logger,
 			$cacheFactory,
 			$ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 
 		$result = $checker->validate(['https://cloud.example.com/prefix/index.php/apps/libresign/crl'], '');

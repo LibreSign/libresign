@@ -15,17 +15,15 @@ use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Tests\Fixtures\PdfGenerator;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class DocMdpHandlerTest extends TestCase {
-	private IL10N&MockObject $l10n;
 	private DocMdpHandler $handler;
 
 	protected function setUp(): void {
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
-		$this->handler = new DocMdpHandler($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
+		$this->handler = new DocMdpHandler($l10n);
 	}
 
 	public function testUnsignedPdfIsDetectedAsLevelNone(): void {
@@ -158,36 +156,37 @@ final class DocMdpHandlerTest extends TestCase {
 		$this->assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING->value, $result['docmdp']['level'], 'Must extract DocMDP from /Reference per ICP-Brasil recommendation (not /Perms)');
 	}
 
-	public function testExtractsDocMdpFromFirstCertifyingSignature(): void {
+	public function testRejectsCertificationAfterAnApprovalSignature(): void {
 		$pdfContent = PdfGenerator::createPdfWithApprovalThenCertifyingSignature();
 
 		$resource = PdfGenerator::createResourceFromContent($pdfContent);
 		$result = $this->handler->extractDocMdpData($resource);
 		fclose($resource);
 
-		$this->assertSame(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value, $result['docmdp']['level'], 'Must extract DocMDP from first CERTIFYING signature, not first signature in file');
+		$this->assertFalse($result['docmdp_validation']['valid']);
+		$this->assertFalse($result['modification_validation']['valid']);
 	}
 
-	public function testP2AllowsPageTemplateInstantiation(): void {
+	public function testP2RejectsUnreferencedFormXObject(): void {
 		$pdfContent = PdfGenerator::createPdfWithPageTemplate(2);
 
 		$resource = PdfGenerator::createResourceFromContent($pdfContent);
 		$result = $this->handler->extractDocMdpData($resource);
 		fclose($resource);
 
-		$this->assertTrue($result['modification_validation']['valid'], 'P=2 MUST allow page template instantiation per ISO 32000-1 Table 254');
-		$this->assertSame(File::MODIFICATION_ALLOWED, $result['modification_validation']['status']);
+		$this->assertFalse($result['modification_validation']['valid'], 'An arbitrary Form XObject does not prove a named template instantiation');
+		$this->assertSame(File::MODIFICATION_VIOLATION, $result['modification_validation']['status']);
 	}
 
-	public function testP3AllowsPageTemplateInstantiation(): void {
+	public function testP3RejectsUnreferencedFormXObject(): void {
 		$pdfContent = PdfGenerator::createPdfWithPageTemplate(3);
 
 		$resource = PdfGenerator::createResourceFromContent($pdfContent);
 		$result = $this->handler->extractDocMdpData($resource);
 		fclose($resource);
 
-		$this->assertTrue($result['modification_validation']['valid'], 'P=3 MUST allow page template instantiation per ISO 32000-1 Table 254');
-		$this->assertSame(File::MODIFICATION_ALLOWED, $result['modification_validation']['status']);
+		$this->assertFalse($result['modification_validation']['valid'], 'An arbitrary Form XObject does not prove a named template instantiation');
+		$this->assertSame(File::MODIFICATION_VIOLATION, $result['modification_validation']['status']);
 	}
 
 	public function testExtractsDocMdpWithIndirectReferenceItiStyle(): void {
@@ -238,6 +237,29 @@ final class DocMdpHandlerTest extends TestCase {
 		fclose($resource);
 
 		$this->assertSame(DocMdpLevel::NOT_CERTIFIED->value, $result['docmdp']['level'], 'Must reject indirect DocMDP with /V 1.3 (only /V /1.2 allowed)');
+	}
+
+	#[DataProvider('forbiddenModificationProvider')]
+	public function testCertificationRejectsWhatItsLevelDoesNotAllow(int $pValue, string $pdfWithModification): void {
+		$result = $this->extractFromContent(PdfGenerator::$pdfWithModification($pValue));
+
+		$this->assertSame($pValue, $result['docmdp']['level']);
+		$this->assertFalse($result['modification_validation']['valid']);
+		$this->assertSame(File::MODIFICATION_VIOLATION, $result['modification_validation']['status']);
+	}
+
+	public static function forbiddenModificationProvider(): \Generator {
+		yield 'P=1 form field' => [1, 'createPdfWithFormFieldModification'];
+		yield 'P=1 annotation' => [1, 'createPdfWithAnnotationModification'];
+		yield 'P=1 page template' => [1, 'createPdfWithPageTemplate'];
+		yield 'P=1 signature' => [1, 'createPdfWithSubsequentSignature'];
+		yield 'P=2 annotation' => [2, 'createPdfWithAnnotationModification'];
+		// Includes every case of the enum, so that a new level has to be handled
+		foreach (DocMdpLevel::cases() as $level) {
+			if ($level->isCertifying()) {
+				yield 'P=' . $level->value . ' page structure' => [$level->value, 'createPdfWithStructuralModification'];
+			}
+		}
 	}
 
 	public static function docMdpLevelExtractionProvider(): array {
@@ -348,7 +370,7 @@ final class DocMdpHandlerTest extends TestCase {
 			// PDFs with DocMDP signature, with modifications
 			'DocMDP P=0 (no restrictions, modified) - allows additional signatures' => [0, true, true],
 			'DocMDP P=1 (no changes allowed, modified) - prohibits additional signatures' => [1, true, false],
-			'DocMDP P=2 (form filling allowed, modified) - allows additional signatures' => [2, true, true],
+			'DocMDP P=2 with prohibited annotation - prohibits additional signatures' => [2, true, false],
 			'DocMDP P=3 (form+annotations allowed, modified) - allows additional signatures' => [3, true, true],
 		];
 	}
@@ -574,18 +596,21 @@ final class DocMdpHandlerTest extends TestCase {
 		$this->assertFalse($result['modification_validation']['valid']);
 	}
 
-	public function testRootReplacementWithoutCertificationIsNotReportedAsCertified(): void {
+	public function testRootReplacementDoesNotEraseHistoricalCertification(): void {
 		$pdf = PdfGenerator::createCertifiedPdfWithIncrementalUpdates(1, [
 			[20 => '<< /Type /Catalog /Pages 2 0 R >>'],
 		], ['/Root' => '20 0 R']);
 		$result = $this->extractFromContent($pdf);
 
-		// The old signature is no longer reachable from the active document.
-		// This is not a valid DocMDP certification and must not be reported as one.
-		$this->assertSame(DocMdpLevel::NOT_CERTIFIED->value, $result['docmdp']['level']);
-		$this->assertFalse($result['docmdp']['isCertifying']);
+		// The historical certification still governs the document.
+		$this->assertSame(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value, $result['docmdp']['level']);
+		$this->assertTrue($result['docmdp']['isCertifying']);
 		$this->assertSame(0, $result['modifications']['revisionCount']);
-		$this->assertArrayNotHasKey('modification_validation', $result);
+		$this->assertTrue($result['modifications']['modified']);
+		$this->assertFalse($result['modification_validation']['valid']);
+		$resource = PdfGenerator::createResourceFromContent($pdf);
+		$this->assertFalse($this->handler->allowsAdditionalSignatures($resource));
+		fclose($resource);
 	}
 
 	public function testP1RejectsObjectsOutsideTheUpdateXref(): void {
@@ -608,6 +633,88 @@ final class DocMdpHandlerTest extends TestCase {
 		$result = $this->extractFromContent($pdf);
 
 		$this->assertFalse($result['modification_validation']['valid']);
+	}
+
+	/**
+	 * Regression: a textual signature marker, including one in a PDF comment,
+	 * must never authorize a page-content rewrite. This exercises the public
+	 * DocMDP result, rather than the internal classification helper.
+	 */
+	public static function mixedForbiddenModificationProvider(): array {
+		return [
+			'P=2 with deceptive signature marker' => [2, true],
+			'P=3 with deceptive signature marker' => [3, true],
+			'P=2 without marker (negative control)' => [2, false],
+			'P=1 with marker (negative control)' => [1, true],
+		];
+	}
+
+	#[DataProvider('mixedForbiddenModificationProvider')]
+	public function testIncrementalPageContentRewriteIsNeverAuthorizedBySignatureText(int $level, bool $addSignatureMarker): void {
+		$stream = "<< /Length 18 >>\nstream\nBT (changed) Tj ET\nendstream";
+		if ($addSignatureMarker) {
+			$stream .= "\n% /Type /Sig";
+		}
+		$result = $this->extractFromUpdates($level, [[
+			3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 20 0 R >>',
+			20 => $stream,
+		]]);
+		$this->assertTrue($result['modifications']['modified']);
+		$this->assertFalse($result['modification_validation']['valid']);
+		$this->assertSame(File::MODIFICATION_VIOLATION, $result['modification_validation']['status']);
+	}
+
+	public static function additionalSignatureAfterUpdateProvider(): array {
+		return [
+			'P=1 certified' => [1, false, false],
+			'P=2 permitted update' => [2, false, true],
+			'P=3 permitted update' => [3, false, true],
+			'P=2 forbidden update' => [2, true, false],
+			'P=3 forbidden update' => [3, true, false],
+		];
+	}
+
+	#[DataProvider('additionalSignatureAfterUpdateProvider')]
+	public function testAdditionalSignatureRequiresCompliantExistingRevisions(int $level, bool $forbidden, bool $expected): void {
+		$updates = $forbidden ? [[
+			3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 20 0 R >>',
+			20 => "<< /Length 18 >>\nstream\nBT (changed) Tj ET\nendstream",
+		]] : [self::dssUpdate()];
+		$pdf = PdfGenerator::createCertifiedPdfWithIncrementalUpdates($level, $updates);
+		$resource = PdfGenerator::createResourceFromContent($pdf);
+		$this->assertSame($expected, $this->handler->allowsAdditionalSignatures($resource));
+		fclose($resource);
+	}
+
+	public static function historyThatCannotBeFollowedProvider(): array {
+		$withoutCertification = [1 => '<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R >>'];
+		$orphaned = [[20 => '<< /Type /Catalog /Pages 2 0 R >>']];
+		$pageRewrite = [[3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>']];
+		return [
+			'never signed' => [0, [], [], $withoutCertification + [5 => '<< /Type /Metadata >>', 6 => '<< /FT /Sig /T (Signature1) >>'], true],
+			'only an approval signature' => [0, [], [], [], true],
+			'P=2 certified, unchanged' => [2, [], [], [], true],
+			'P=1 certified, unchanged' => [1, [], [], [], false],
+			'P=2 certified, page rewritten' => [2, $pageRewrite, [], [], false],
+			'P=2 certification taken out of the document' => [2, $orphaned, ['/Root' => '20 0 R'], [], false],
+		];
+	}
+
+	#[DataProvider('historyThatCannotBeFollowedProvider')]
+	public function testOnlyRefusesAnUnreadableHistoryWhenItMayHideACertification(int $level, array $updates, array $trailer, array $objects, bool $expected): void {
+		$pdf = PdfGenerator::createCertifiedPdfWithIncrementalUpdates($level, $updates, $trailer, $objects);
+		// Same length, to keep the signed ranges: the hybrid files of Microsoft Word have this entry
+		$pdf = str_replace("/Info 7 0 R >>\nstartxref", "/XRefStm 99 >>\nstartxref", $pdf);
+
+		$resource = PdfGenerator::createResourceFromContent($pdf);
+		$this->assertSame($expected, $this->handler->allowsAdditionalSignatures($resource));
+		fclose($resource);
+
+		if ($updates !== []) {
+			$this->assertFalse($this->extractFromContent($pdf)['modification_validation']['valid']);
+			return;
+		}
+		$this->assertTrue($this->extractFromContent($pdf)['modification_validation']['valid'] ?? true);
 	}
 
 	private function extractFromUpdates(int $pValue, array $updates, array $trailerOverrides = []): array {

@@ -85,7 +85,7 @@ class SignerRemovalService {
 
 		// Persist cancellation intents in the same transaction as signer removal.
 		// The sender uses an encrypted snapshot after the signer's rows are gone.
-		if ($notify && $changes->file !== null && $changes->signRequest !== null
+		if ($notify && $changes->file instanceof FileEntity && $changes->signRequest instanceof SignRequestEntity
 			&& $changes->signRequest->getStatus() === SignRequestStatus::ABLE_TO_SIGN->value) {
 			$this->notifyCancellation($changes->file, $changes->signRequest, $changes->identifyMethods);
 		}
@@ -101,8 +101,11 @@ class SignerRemovalService {
 			foreach ($this->fileElementMapper->getByFileIdAndSignRequestId($file->getId(), $signRequest->getId()) as $element) {
 				$this->fileElementMapper->delete($element);
 			}
-			foreach ($this->sequentialSigningService->activateAfterDeletion($file, $signRequest->getSigningOrder()) as $activated) {
-				$changes->activated($activated);
+			// Nobody waits for an observer, so removing one releases no signer.
+			if ($signRequest->getParticipantRoleEnum()->canSign()) {
+				foreach ($this->sequentialSigningService->activateAfterDeletion($file, $signRequest->getSigningOrder()) as $activated) {
+					$changes->activated($activated);
+				}
 			}
 			$this->revertToDraftWhenEmpty($file);
 		}
@@ -111,12 +114,13 @@ class SignerRemovalService {
 	/**
 	 * Lock the entire set of signing requests for each affected file, not only
 	 * the removed signer. A concurrent signature must not invalidate preflight.
+	 * Lock each file before its signers, the order used when a request is saved.
 	 *
 	 * @return list<array{FileEntity, SignRequestEntity, list<SignRequestEntity>}>
 	 */
 	private function getRemovalTargets(int $fileId, int $signRequestId): array {
-		$rootSigners = $this->signRequestMapper->getByFileIdForUpdate($fileId);
 		$file = $this->fileMapper->getByIdForUpdate($fileId);
+		$rootSigners = $this->signRequestMapper->getByFileIdForUpdate($fileId);
 		$targets = [[$file, $this->requireSigner($rootSigners, $signRequestId), $rootSigners]];
 		if (!$file->isEnvelope()) {
 			return $targets;
@@ -132,8 +136,8 @@ class SignerRemovalService {
 		ksort($childIds);
 
 		foreach ($childIds as $childFileId => $requestIds) {
-			$signers = $this->signRequestMapper->getByFileIdForUpdate($childFileId);
 			$child = $this->fileMapper->getByIdForUpdate($childFileId);
+			$signers = $this->signRequestMapper->getByFileIdForUpdate($childFileId);
 			if ($child->getParentFileId() !== $fileId) {
 				throw new DoesNotExistException('Envelope child is no longer associated with its parent');
 			}

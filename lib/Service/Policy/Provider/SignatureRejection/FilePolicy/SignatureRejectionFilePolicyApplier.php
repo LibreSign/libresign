@@ -41,19 +41,17 @@ use OCP\IUser;
  * stays an idempotent update rather than an error.
  */
 class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
-	private readonly ?SignatureRejectionPolicyService $storedValueReader;
+	private readonly SignatureRejectionPolicyService $storedValueReader;
 	private readonly SignatureRejectionPolicyValidator $rejectionPolicyValidator;
 
 	public function __construct(
 		PolicyService $policyService,
 		FileService $fileService,
-		?IL10N $l10n = null,
-		?FileMapper $fileMapper = null,
+		IL10N $l10n,
+		FileMapper $fileMapper,
 	) {
 		parent::__construct($policyService, $fileService, $l10n, $fileMapper);
-		$this->storedValueReader = $fileMapper === null
-			? null
-			: new SignatureRejectionPolicyService($fileMapper);
+		$this->storedValueReader = new SignatureRejectionPolicyService($fileMapper);
 		$this->rejectionPolicyValidator = new SignatureRejectionPolicyValidator($l10n);
 	}
 
@@ -61,6 +59,13 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$submittedValues = $this->readSubmittedValues($data);
+
+		// A document added to an envelope that already entered the signing flow
+		// follows the configuration the envelope froze.
+		if ($this->inheritFrozenEnvelopeSnapshot($file, ...SignatureRejectionPolicy::ALL_KEYS)) {
+			$this->assertFrozenConfigurationIsKept($file, $submittedValues);
+			return;
+		}
 
 		$this->storeConfiguration(
 			$file,
@@ -198,7 +203,7 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		try {
 			return $this->rejectionPolicyValidator->validateRequest($resolvedValues, $submittedKeys);
 		} catch (\InvalidArgumentException $exception) {
-			throw new LibresignException($exception->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY);
+			throw new LibresignException($exception->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY, $exception);
 		}
 	}
 
@@ -331,19 +336,15 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 	 * stored on the documents it contains.
 	 */
 	private function frozenConfiguration(FileEntity $file): SignatureRejectionPolicyConfig {
-		if ($this->storedValueReader !== null) {
-			return $this->storedValueReader->getConfig($file);
-		}
-
-		return SignatureRejectionPolicyConfig::fromKeyedValues($this->readStoredValues($file));
+		return $this->storedValueReader->getConfig($file);
 	}
 
 	private function translate(string $message): string {
-		return $this->l10n?->t($message) ?? $message;
+		return $this->l10n->t($message);
 	}
 
 	/** @param list<mixed> $parameters */
 	private function translateWithParameters(string $message, array $parameters): string {
-		return $this->l10n?->t($message, $parameters) ?? vsprintf($message, $parameters);
+		return $this->l10n->t($message, $parameters);
 	}
 }

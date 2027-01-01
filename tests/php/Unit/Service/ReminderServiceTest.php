@@ -25,16 +25,16 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
 final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	protected IJobList|MockObject $jobList;
-	protected PolicyService|MockObject $policyService;
-	protected IDateTimeZone&MockObject $dateTimeZone;
-	protected ITimeFactory|MockObject $time;
-	protected SignRequestMapper|MockObject $signRequestMapper;
-	protected IdentifyMethodService|MockObject $identifyMethodService;
-	protected LoggerInterface|MockObject $logger;
+	private IJobList|MockObject $jobList;
+	private PolicyService|MockObject $policyService;
+	private IDateTimeZone&MockObject $dateTimeZone;
+	private ITimeFactory|MockObject $time;
+	private SignRequestMapper|MockObject $signRequestMapper;
+	private IdentifyMethodService|MockObject $identifyMethodService;
+	private LoggerInterface|MockObject $logger;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
@@ -46,7 +46,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getService(array $methods = []): ReminderService|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(ReminderService::class)
 				->setConstructorArgs([
 					$this->jobList,
@@ -125,7 +125,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => null,
 					'total' => 0,
 				],
-				'now' => $now, 'daysBefore' => 0, 'daysBetween' => 0, 'max' => 0, false,
+				$now, 0, 0, 0, false,
 			],
 			'no notifications, should not send with daysBetween === 0' => [
 				[
@@ -133,7 +133,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => null,
 					'total' => 0,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 0, 'max' => 0, false,
+				$now, 1, 0, 0, false,
 			],
 			'no notifications, should not send with daysBetween > 0' => [
 				[
@@ -141,7 +141,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => null,
 					'total' => 0,
 				],
-				'now' => $now, 'daysBefore' => 0, 'daysBetween' => 1, 'max' => 0, false,
+				$now, 0, 1, 0, false,
 			],
 			'no notifications, should not send with daysBefore and daysBetween > 0' => [
 				[
@@ -149,7 +149,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => null,
 					'total' => 0,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 0, false,
+				$now, 1, 1, 0, false,
 			],
 			'no notification, scheduled for today, between = 0' => [
 				[
@@ -157,7 +157,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->setTime(0, 0),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 0, 'max' => 5, false,
+				$now, 1, 0, 5, false,
 			],
 			'no notification, scheduled for today, between = 1' => [
 				[
@@ -165,7 +165,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->setTime(0, 0),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, false,
+				$now, 1, 1, 5, false,
 			],
 			'no notification, scheduled for yesterday, between = 0' => [
 				[
@@ -173,7 +173,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-1 day')->setTime(0, 0),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 0, 'max' => 5, false,
+				$now, 1, 0, 5, false,
 			],
 			'one notification, scheduled for yesterday, between = 1' => [
 				[
@@ -181,7 +181,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-1 day')->setTime(0, 0),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, true,
+				$now, 1, 1, 5, true,
 			],
 			'one notification, should send' => [
 				[
@@ -189,7 +189,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days'),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, true,
+				$now, 1, 1, 5, true,
 			],
 			'one notification, should not send with daysBefore <= 0' => [
 				[
@@ -197,7 +197,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-1 day'),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 0, 'daysBetween' => 1, 'max' => 5, false,
+				$now, 0, 1, 5, false,
 			],
 			'two notifications, should send with between === 1 and last === 2' => [
 				[
@@ -205,7 +205,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 day'),
 					'total' => 2,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, true,
+				$now, 1, 1, 5, true,
 			],
 			'two notifications, should not send with max limit reached' => [
 				[
@@ -213,7 +213,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 day'),
 					'total' => 5,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, false,
+				$now, 1, 1, 5, false,
 			],
 			'two notifications, should send without max limit' => [
 				[
@@ -221,7 +221,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 day'),
 					'total' => 5,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 0, true,
+				$now, 1, 1, 0, true,
 			],
 			'two notifications, should not send with daysBetween <= 0' => [
 				[
@@ -229,7 +229,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-1 day'),
 					'total' => 2,
 				],
-				'now' => $now, 'daysBefore' => 0, 'daysBetween' => 0, 'max' => 5, false,
+				$now, 0, 0, 5, false,
 			],
 			'one notification, exact daysBefore limit, should notify' => [
 				[
@@ -237,7 +237,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-1 day')->setTime(0, 0),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, true,
+				$now, 1, 1, 5, true,
 			],
 			'two notifications, exact daysBetween limit, should notify' => [
 				[
@@ -245,7 +245,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days')->setTime(0, 0),
 					'total' => 2,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 2, 'max' => 5, true,
+				$now, 1, 2, 5, true,
 			],
 			'no notifications, valid config but daysBetween = 0' => [
 				[
@@ -253,7 +253,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => null,
 					'total' => 0,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 0, 'max' => 5, false,
+				$now, 1, 0, 5, false,
 			],
 			'inconsistent data: total > 0 but null dates' => [
 				[
@@ -261,7 +261,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => null,
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, false,
+				$now, 1, 1, 5, false,
 			],
 			'max = 0 means no limit, should send with valid config' => [
 				[
@@ -269,7 +269,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days'),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 0, true,
+				$now, 1, 1, 0, true,
 			],
 			'max = 0, high total count, should still send' => [
 				[
@@ -277,7 +277,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days'),
 					'total' => 100,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 0, true,
+				$now, 1, 1, 0, true,
 			],
 			'total exceeds max, should not send' => [
 				[
@@ -285,7 +285,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days'),
 					'total' => 6,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, false,
+				$now, 1, 1, 5, false,
 			],
 			'notification today, should not send' => [
 				[
@@ -293,7 +293,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->setTime(0, 0),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => 5, false,
+				$now, 1, 1, 5, false,
 			],
 			'multiple notifications, insufficient daysBetween' => [
 				[
@@ -301,7 +301,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->setTime(0, 0),
 					'total' => 3,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 2, 'max' => 5, false,
+				$now, 1, 2, 5, false,
 			],
 			'negative daysBefore, should not send' => [
 				[
@@ -309,7 +309,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days'),
 					'total' => 1,
 				],
-				'now' => $now, 'daysBefore' => -1, 'daysBetween' => 1, 'max' => 5, false,
+				$now, -1, 1, 5, false,
 			],
 			'negative daysBetween, should not send' => [
 				[
@@ -317,7 +317,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days'),
 					'total' => 2,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => -1, 'max' => 5, false,
+				$now, 1, -1, 5, false,
 			],
 			'negative max acts as no limit, should send' => [
 				[
@@ -325,7 +325,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					'last' => (clone $now)->modify('-2 days'),
 					'total' => 10,
 				],
-				'now' => $now, 'daysBefore' => 1, 'daysBetween' => 1, 'max' => -1, true,
+				$now, 1, 1, -1, true,
 			],
 		];
 	}

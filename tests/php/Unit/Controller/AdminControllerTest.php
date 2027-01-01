@@ -32,16 +32,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class AdminControllerTest extends TestCase {
+final class AdminControllerTest extends TestCase {
 	private AdminController $controller;
 	private ActiveSigningsService&MockObject $activeSigningsService;
 	private SignatureBackgroundService&MockObject $signatureBackgroundService;
 	private InstallService&MockObject $installService;
 	private ValidateService&MockObject $validateService;
-	private IRequest&MockObject $request;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$request = $this->createStub(IRequest::class);
 		$appConfig = $this->createMock(IAppConfig::class);
 		$this->installService = $this->createMock(InstallService::class);
 		$certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
@@ -63,7 +62,7 @@ class AdminControllerTest extends TestCase {
 			->willReturn($eventSource);
 
 		$this->controller = new AdminController(
-			$this->request,
+			$request,
 			$appConfig,
 			$this->installService,
 			$certificateEngineFactory,
@@ -134,7 +133,7 @@ class AdminControllerTest extends TestCase {
 			->method('validate')
 			->willThrowException(new \InvalidArgumentException("Parameter 'CN' is required!"));
 
-		$response = $this->controller->$method(['commonName' => '']);
+		$response = $this->controller->{$method}(['commonName' => '']);
 
 		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
 		$this->assertSame(['message' => "Parameter 'CN' is required!"], $response->getData());
@@ -146,7 +145,7 @@ class AdminControllerTest extends TestCase {
 			->method('generate')
 			->willThrowException(new LibresignException('Invalid configuration'));
 
-		$response = $this->controller->$method(['commonName' => 'Common Name']);
+		$response = $this->controller->{$method}(['commonName' => 'Common Name']);
 
 		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
 	}
@@ -157,7 +156,7 @@ class AdminControllerTest extends TestCase {
 			->method('generate')
 			->willThrowException(new \RuntimeException('openssl is unavailable'));
 
-		$response = $this->controller->$method(['commonName' => 'Common Name']);
+		$response = $this->controller->{$method}(['commonName' => 'Common Name']);
 
 		$this->assertSame(Http::STATUS_INTERNAL_SERVER_ERROR, $response->getStatus());
 		$this->assertSame(['message' => 'openssl is unavailable'], $response->getData());
@@ -167,7 +166,7 @@ class AdminControllerTest extends TestCase {
 		$this->signatureBackgroundService
 			->expects($this->once())
 			->method('getImage')
-			->willReturn($this->createMock(ISimpleFile::class));
+			->willReturn($this->createStub(ISimpleFile::class));
 
 		$response = $this->controller->signatureBackgroundGet();
 

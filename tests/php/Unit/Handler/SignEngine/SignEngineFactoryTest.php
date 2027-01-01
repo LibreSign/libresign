@@ -20,7 +20,7 @@ use Psr\Container\ContainerInterface;
 final class SignEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private ContainerInterface&MockObject $container;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->container = $this->createMock(ContainerInterface::class);
 	}
@@ -33,7 +33,7 @@ final class SignEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('providerResolve')]
 	public function testResolve(string $extension, string $instanceOf): void {
-		$handler = $this->createMock($instanceOf);
+		$handler = $this->createStub($instanceOf);
 		$this->container->expects($this->once())
 			->method('get')
 			->with($instanceOf)

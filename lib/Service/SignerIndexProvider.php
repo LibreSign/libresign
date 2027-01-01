@@ -18,17 +18,18 @@ class SignerIndexProvider {
 
 	/**
 	 * @param SignRequest[] $signRequests
-	 * @return array<string, SignRequest[]>
+	 * @return array<string, SignRequest[]> Indexed by identifierKey:identifierValue and by signRequestId:ID
 	 */
 	public function build(array $signRequests): array {
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			return [];
 		}
-		$signRequestIds = array_column(array_map(fn ($sr): array => ['id' => $sr->getId()], $signRequests), 'id');
+		$signRequestIds = array_column(array_map(fn (SignRequest $sr): array => ['id' => $sr->getId()], $signRequests), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService->getIdentifyMethodsFromSignRequestIds($signRequestIds);
 
 		$index = [];
 		foreach ($signRequests as $signRequest) {
+			$index['signRequestId:' . $signRequest->getId()][] = $signRequest;
 			$identifyMethods = $identifyMethodsBatch[$signRequest->getId()] ?? [];
 			foreach ($identifyMethods as $methodInstances) {
 				foreach ($methodInstances as $identifyMethod) {

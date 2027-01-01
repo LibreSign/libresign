@@ -10,6 +10,9 @@ namespace OCA\Libresign\Tests\Unit\Service;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Handler\CertificateEngine\CfsslHandler;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
+use OCA\Libresign\Handler\CertificateEngine\OpenSslHandler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Install\DependencyDownloader;
 use OCA\Libresign\Service\Install\DependencyReleaseChecksums;
@@ -20,6 +23,7 @@ use OCA\Libresign\Service\Install\InstallService;
 use OCA\Libresign\Service\Install\InstallTarget;
 use OCA\Libresign\Service\Install\JSignPdfRelease;
 use OCA\Libresign\Service\Install\SignSetupService;
+use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\IAppConfig;
@@ -90,8 +94,10 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->with(
 				'java',
 				$this->callback(
-					static fn (InstallTarget $target): bool
-						=> $target->architecture() === InstallTarget::normalizeArchitecture(php_uname('m')),
+					static function (InstallTarget $target): bool {
+						self::assertSame(InstallTarget::normalizeArchitecture(php_uname('m')), $target->architecture());
+						return true;
+					},
 				),
 			)
 			->willReturn(123);
@@ -187,6 +193,55 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		}
 	}
 
+	/**
+	 * @param class-string<IEngineHandler> $engineClass
+	 * @param array<string, string> $differences
+	 */
+	#[DataProvider('provideCfsslServerStop')]
+	public function testInstallCfsslStopsTheServerThatRunsTheReplacedBinary(
+		string $engineClass,
+		array $differences,
+		bool $shouldStop,
+	): void {
+		if (PHP_OS_FAMILY !== 'Linux') {
+			$this->markTestSkipped('CFSSL installation is supported on Linux only.');
+		}
+
+		$installService = $this->getInstallService();
+		$installService->setArchitecture('x86_64');
+		$this->signSetupService->method('verify')->willReturn($differences);
+		$this->appConfig->method('getValueString')->willReturn('/path/to/cfssl');
+
+		$tmpFile = $this->createExecutableTempFile();
+		$this->dependencyStorage->method('resourceFolder')->willReturn($this->createStub(ISimpleFolder::class));
+		$this->dependencyStorage->method('pathOfFile')->willReturn($tmpFile);
+		$this->dependencyStorage->method('pathOfFolder')->willReturn(dirname($tmpFile));
+
+		$stopped = false;
+		$engine = $this->createStub($engineClass);
+		if ($engine instanceof CfsslHandler) {
+			$engine->method('stopIfRunning')
+				->willReturnCallback(static function () use (&$stopped): void {
+					$stopped = true;
+				});
+		}
+		$this->certificateEngineFactory->method('getEngine')->willReturn($engine);
+
+		try {
+			$installService->installCfssl();
+		} finally {
+			@unlink($tmpFile);
+		}
+
+		$this->assertSame($shouldStop, $stopped);
+	}
+
+	public static function provideCfsslServerStop(): \Generator {
+		yield 'binary replaced while CFSSL is the engine' => [CfsslHandler::class, ['missing' => ''], true];
+		yield 'binary already up to date' => [CfsslHandler::class, [], false];
+		yield 'binary replaced while OpenSSL is the engine' => [OpenSslHandler::class, ['missing' => ''], false];
+	}
+
 	#[DataProvider('providePinnedJavaArchives')]
 	public function testJavaDownloadsUsePinnedReleaseChecksum(string $architecture, string $distro, string $archiveArchitecture): void {
 		if (PHP_OS_FAMILY !== 'Linux') {
@@ -245,6 +300,44 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertTrue(chmod($tmpFile, 0700));
 
 		return $tmpFile;
+	}
+
+	#[DataProvider('provideUninstall')]
+	public function testUninstallForgetsTheDependency(string $method, string $pathKey, bool $folderIsMissing): void {
+		$installService = $this->getInstallService();
+		$config = [$pathKey => '/path/of/the/dependency', 'unrelated' => 'value'];
+		$this->appConfig->method('getValueString')
+			->willReturnCallback(static function (string $_app, string $key, string $default = '') use (&$config): string {
+				return $config[$key] ?? $default;
+			});
+		$this->appConfig->method('deleteKey')
+			->willReturnCallback(static function (string $_app, string $key) use (&$config): void {
+				unset($config[$key]);
+			});
+		$folder = $this->createMock(ISimpleFolder::class);
+		$delete = $folder->expects($this->once())->method('delete');
+		if ($folderIsMissing) {
+			$delete->willThrowException(new NotFoundException());
+		}
+		$this->dependencyStorage->method('resourceFolder')->willReturn($folder);
+
+		$installService->{$method}();
+
+		$this->assertSame(['unrelated' => 'value'], $config);
+	}
+
+	public static function provideUninstall(): \Generator {
+		$dependencies = [
+			'java' => ['uninstallJava', 'java_path'],
+			'jsignpdf' => ['uninstallJSignPdf', 'jsignpdf_path'],
+			'jsignpdf from an old version' => ['uninstallJSignPdf', 'jsignpdf_jar_path'],
+			'pdftk' => ['uninstallPdftk', 'pdftk_path'],
+			'cfssl' => ['uninstallCfssl', 'cfssl_bin'],
+		];
+		foreach ($dependencies as $name => [$method, $pathKey]) {
+			yield $name => [$method, $pathKey, false];
+			yield $name . ', folder already gone' => [$method, $pathKey, true];
+		}
 	}
 
 	public function testSetArchitectureRejectsUnsupportedArchitecture(): void {

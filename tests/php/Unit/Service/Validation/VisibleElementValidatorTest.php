@@ -37,8 +37,7 @@ final class VisibleElementValidatorTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private SignerElementsService $signerElementsService;
 	private FileInputValidator $fileInputValidator;
 
-	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
@@ -395,7 +394,7 @@ final class VisibleElementValidatorTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->signerElementsService->expects($this->once())
 			->method('getElementFromSessionByNodeId')
 			->with(101)
-			->willReturn($this->createMock(\OCP\Files\File::class));
+			->willReturn($this->createStub(\OCP\Files\File::class));
 
 		$this->validator->validateVisibleElementsRelation(
 			[['documentElementId' => 5, 'profileNodeId' => 101]],

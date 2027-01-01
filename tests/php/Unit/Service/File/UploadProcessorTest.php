@@ -30,7 +30,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileInputValidator|MockObject $fileInputValidator;
 	private LoggerInterface|MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->uploadHelper = $this->createMock(FileUploadHelper::class);
 		$this->folderService = $this->createMock(FolderService::class);
@@ -72,7 +72,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$targetFolder = $this->createMock(Folder::class);
 		$this->folderService->method('getFolderForFile')->willReturn($targetFolder);
 
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$targetFolder->method('newFile')->willReturn($node);
 
 		$data = [
@@ -109,7 +109,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$targetFolder = $this->createMock(Folder::class);
 		$this->folderService->method('getFolderForFile')->willReturn($targetFolder);
 
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$targetFolder->method('newFile')->willReturn($node);
 
 		$data = [
@@ -146,7 +146,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$targetFolder = $this->createMock(Folder::class);
 		$this->folderService->method('getFolderForFile')->willReturn($targetFolder);
 
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$targetFolder->method('newFile')->willReturn($node);
 
 		$data = [
@@ -289,7 +289,13 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('error')
 			->with(
 				'Failed to rollback uploaded file',
-				$this->callback(fn ($context): bool => isset($context['nodeId']) && isset($context['error']))
+				$this->callback(function (array $context): bool {
+					$this->assertArrayHasKey('nodeId', $context);
+					$this->assertNotNull($context['nodeId']);
+					$this->assertArrayHasKey('error', $context);
+					$this->assertNotNull($context['error']);
+					return true;
+				})
 			);
 
 		$targetFolder->method('newFile')->willReturn($node);

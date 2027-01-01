@@ -37,6 +37,7 @@ help:
 		'LibreSign development targets:' \
 		'  dev-setup          install development dependencies' \
 		'  dev-reset          remove development dependencies and reinstall them' \
+		'  hooks-install      install local Git hooks' \
 		'  build-js           build frontend assets for development' \
 		'  build-js-production build production frontend assets' \
 		'  watch-js           rebuild frontend assets while editing' \
@@ -68,13 +69,24 @@ else
 endif
 
 # Dev env management
-.PHONY: dev-setup dev-reset npm-install
+.PHONY: dev-setup dev-reset npm-install hooks-install
 dev-setup: composer npm-install
 
 dev-reset: clean-dev composer npm-install
 
 npm-install:
 	npm ci
+
+hooks-install:
+	@if command -v lefthook >/dev/null 2>&1; then \
+		version=$$(lefthook version 2>/dev/null | head -n 1 | sed 's/^v//'); \
+		case "$$version" in 2.3.3-*) echo "hooks-install: lefthook on PATH is '$$version', a prerelease of 2.3.3; update or remove it first." >&2; exit 1;; esac; \
+		if ! printf '%s\n' "$$version" | awk -F. 'BEGIN { ok = 0 } { if (($$1 + 0) > 2 || (($$1 + 0) == 2 && (($$2 + 0) > 3 || (($$2 + 0) == 3 && ($$3 + 0) >= 3)))) ok = 1 } END { exit !ok }'; then \
+			echo "hooks-install: lefthook on PATH is '$$version', but lefthook.yml requires >= 2.3.3; update or remove it first." >&2; \
+			exit 1; \
+		fi; \
+	fi
+	npx lefthook@2.3.3 install
 
 # Building
 build-js:
@@ -109,6 +121,7 @@ typecheck:
 
 static-analysis:
 	composer psalm
+	composer phpstan
 
 # Cleaning
 .PHONY: clean clean-dev
@@ -202,8 +215,8 @@ appstore: verify-release-metadata
 	rm -rf $(appstore_sign_dir)/$(app_name)/3rdparty/vendor
 	rm -rf $(appstore_sign_dir)/$(app_name)/3rdparty/vendor-bin
 	rm -rf $(appstore_sign_dir)/$(app_name)/3rdparty/scoper.inc.php
-	mkdir -p $(appstore_sign_dir)/$(app_name)/tests/php/fixtures
-	cp tests/php/fixtures/pdfs/small_valid.pdf $(appstore_sign_dir)/$(app_name)/tests/php/fixtures
+	mkdir -p $(appstore_sign_dir)/$(app_name)/tests/php/fixtures/pdfs
+	cp tests/php/fixtures/pdfs/small_valid.pdf $(appstore_sign_dir)/$(app_name)/tests/php/fixtures/pdfs
 
 	mkdir -p $(cert_dir)
 	$(MAKE) --no-print-directory _appstore-nextcloud-setup

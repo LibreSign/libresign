@@ -9,19 +9,21 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Api\Controller;
 
+use ByJG\ApiTools\Base\Schema;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
 use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCP\IDBConnection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
- * @group DB
  * @internal
  */
+#[Group('DB')]
 final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 	public static function unauthorizedRequests(): array {
 		return [
@@ -154,9 +156,6 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 		];
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState(false)]
 	#[DataProvider('envelopeFieldDeletionCases')]
@@ -230,5 +229,109 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 
 		$this->assertRequest();
 		$this->assertSame(!$sameEnvelope, $rowExists(), 'Only the owning envelope may delete its direct child field');
+	}
+
+	/** @return array<string, array{string, int}> */
+	public static function elementsOfRequestUpdate(): array {
+		return [
+			'element of the own document' => ['own', 200],
+			'element of another person' => ['elementId', 422],
+			'document of another person, by ID' => ['fileId', 422],
+			'document of another person, by UUID' => ['uuid', 422],
+			'signer of another person' => ['signRequestId', 422],
+			'unknown element' => ['unknown', 422],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('elementsOfRequestUpdate')]
+	public function testRequestUpdateOnlyChangesElementsOfTheOwnDocument(string $scenario, int $expectedStatus): void {
+		$this->getMockAppConfig()->setValueString('libresign', 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
+		$own = $this->createDocumentWithElement('own-owner');
+		$other = $this->createDocumentWithElement('other-owner');
+
+		$element = [
+			'elementId' => $own['elementId'],
+			'fileId' => $own['file']->getId(),
+			'signRequestId' => $own['signRequestId'],
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'llx' => 20, 'lly' => 20, 'urx' => 120, 'ury' => 70],
+		];
+		$element = match ($scenario) {
+			'elementId' => ['elementId' => $other['elementId']] + $element,
+			'fileId' => ['elementId' => 0, 'fileId' => $other['file']->getId()] + $element,
+			'uuid' => ['elementId' => 0, 'uuid' => $other['file']->getUuid()] + $element,
+			'signRequestId' => ['elementId' => 0, 'signRequestId' => $other['signRequestId']] + $element,
+			'unknown' => ['elementId' => 999999] + $element,
+			default => $element,
+		};
+
+		if ($scenario === 'uuid') {
+			// The API accepts this property, but the contract does not list it.
+			$data = $this->removeBasePath(json_decode(file_get_contents('openapi-full.json'), true));
+			$data['servers'][] = ['url' => '/ocs/v2.php/ocsapp/apps/libresign'];
+			$data['components']['schemas']['VisibleElement']['additionalProperties'] = true;
+			$this->setSchema(Schema::getInstance($data));
+		}
+
+		$before = $this->readElements();
+		$this->request
+			->withPath('/api/v1/request-signature')
+			->withMethod('PATCH')
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('own-owner:password'),
+				'Content-Type' => 'application/json',
+			])
+			->withRequestBody([
+				'uuid' => $own['file']->getUuid(),
+				'visibleElements' => [$element],
+			])
+			->expectStatus($expectedStatus);
+		$this->assertRequest();
+
+		$after = $this->readElements();
+		if ($expectedStatus === 200) {
+			$this->assertSame(20, (int)$after[$own['elementId']]['llx']);
+			$before[$own['elementId']] = $after[$own['elementId']];
+		}
+		$this->assertSame($before, $after, 'Only the element of the own document may change');
+	}
+
+	/** @return array{file: File, signRequestId: int, elementId: int} */
+	private function createDocumentWithElement(string $ownerId): array {
+		$owner = $this->createAccount($ownerId, 'password', 'testGroup');
+		$file = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'document of ' . $ownerId,
+			'signers' => [[
+				'identifyMethods' => [[
+					'method' => 'email',
+					'mandatory' => 0,
+					'value' => $ownerId . '@test.coop',
+				]],
+			]],
+			'userManager' => $owner,
+		]);
+		$signRequestId = $this->getSignersFromFileId($file->getId())[0]->getId();
+		$element = \OCP\Server::get(FileElementService::class)->saveVisibleElement([
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'llx' => 10, 'lly' => 10, 'urx' => 110, 'ury' => 60],
+		]);
+		return ['file' => $file, 'signRequestId' => $signRequestId, 'elementId' => $element->getId()];
+	}
+
+	/** @return array<int, array<string, mixed>> the elements indexed by ID */
+	private function readElements(): array {
+		$qb = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->select('id', 'file_id', 'sign_request_id', 'type', 'page', 'llx', 'lly', 'urx', 'ury')
+			->from('libresign_file_element')
+			->orderBy('id', 'ASC');
+		$result = $qb->executeQuery();
+		$rows = $result->fetchAll();
+		$result->closeCursor();
+		return array_column($rows, null, 'id');
 	}
 }

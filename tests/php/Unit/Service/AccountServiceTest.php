@@ -48,7 +48,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignerElementsService&MockObject $signerElementsService;
 	private RequestSignAuthorizationService&MockObject $requestSignAuthorizationService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->accountFileService = $this->createMock(AccountFileService::class);
 		$this->accountCertificateService = $this->createMock(AccountCertificateService::class);
@@ -121,7 +121,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): string|int
 				=> match ($method) {
 					'getDisplayName' => 'John Doe',
 					'getId' => 1,
@@ -133,9 +133,9 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userManager->method('createUser')->willReturn($userToSign);
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->willReturn([]);
 		$this->appConfig->method('getValueString')->willReturn('yes');
-		$template = $this->createMock(\OCP\Mail\IEMailTemplate::class);
+		$template = $this->createStub(\OCP\Mail\IEMailTemplate::class);
 		$this->newUserMail->method('generateTemplate')->willReturn($template);
-		$this->newUserMail->method('sendMail')->willReturnCallback(function ():void {
+		$this->newUserMail->method('sendMail')->willReturnCallback(function (): never {
 			throw new \Exception('Error Processing Request', 1);
 		});
 		$this->expectException(LibresignException::class);
@@ -279,12 +279,12 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$expected = $method === 'hasSignatureFile' ? true : ['setting' => 'value'];
 		$this->accountSettingsProvider->expects($this->once())->method($method)
 			->with($user)->willReturn($expected);
-		$this->assertSame($expected, $this->getService()->$method($user));
+		$this->assertSame($expected, $this->getService()->{$method}($user));
 	}
 
 	#[DataProvider('provideCertificateDelegation')]
 	public function testCertificateMethodsDelegate(string $method, mixed $expected): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$arguments = match ($method) {
 			'validateCertificateData' => [['user' => ['email' => 'signer@example.com']]],
 			'uploadPfx' => [['name' => 'certificate.pfx'], $user],
@@ -297,7 +297,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($expected !== null) {
 			$call->willReturn($expected);
 		}
-		$this->assertSame($expected, $this->getService()->$method(...$arguments));
+		$this->assertSame($expected, $this->getService()->{$method}(...$arguments));
 	}
 
 	public static function provideCertificateDelegation(): array {
@@ -419,7 +419,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			default => $this->createMock(File::class),
 		};
 		$this->accountFileService->expects($this->once())->method($method)->with($argument)->willReturn($expected);
-		$this->assertSame($expected, $this->getService()->$method($argument));
+		$this->assertSame($expected, $this->getService()->{$method}($argument));
 	}
 
 	public static function provideFileLookupDelegation(): array {
@@ -434,7 +434,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$error = new DoesNotExistException('File lookup failed');
 		$this->accountFileService->expects($this->once())->method($method)->with($argument)->willThrowException($error);
 		$this->expectExceptionObject($error);
-		$this->getService()->$method($argument);
+		$this->getService()->{$method}($argument);
 	}
 
 	public function testIdentityDocumentsDelegateToTheirOwner(): void {

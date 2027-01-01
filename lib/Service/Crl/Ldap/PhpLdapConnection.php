@@ -19,6 +19,21 @@ namespace OCA\Libresign\Service\Crl\Ldap;
 class PhpLdapConnection implements ILdapConnection {
 
 	#[\Override]
+	public function resolveHost(string $host): array {
+		$host = trim($host, '[]');
+		if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+			return [$host];
+		}
+		$addresses = gethostbynamel($host) ?: [];
+		foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $record) {
+			if (isset($record['ipv6'])) {
+				$addresses[] = $record['ipv6'];
+			}
+		}
+		return $addresses;
+	}
+
+	#[\Override]
 	public function connect(string $uri): mixed {
 		if (!function_exists('ldap_connect')) {
 			throw new \RuntimeException('PHP ldap extension is not loaded');
@@ -44,7 +59,7 @@ class PhpLdapConnection implements ILdapConnection {
 
 	#[\Override]
 	public function bind(mixed $ldap): bool {
-		return (bool)@ldap_bind($ldap);
+		return @ldap_bind($ldap);
 	}
 
 	#[\Override]

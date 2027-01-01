@@ -29,6 +29,7 @@ use OCA\Libresign\Service\Policy\Provider\NotificationDelivery\NotificationDeliv
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 use OCA\Libresign\Service\Policy\Provider\Reminder\ReminderPolicy;
 use OCA\Libresign\Service\Policy\Provider\RequestSignGroups\RequestSignGroupsPolicy;
+use OCA\Libresign\Service\Policy\Provider\SearchProvider\SearchProviderPolicy;
 use OCA\Libresign\Service\Policy\Provider\Signature\SignatureFlowPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignatureHashAlgorithm\SignatureHashAlgorithmPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicy;
@@ -42,7 +43,7 @@ use OCA\Libresign\Service\Policy\Provider\Worker\WorkerConfigPolicy;
 
 final class PolicyProviders {
 	/** @var array<string, class-string> */
-	public const BY_KEY = [
+	public const array BY_KEY = [
 		ApprovalGroupsPolicy::KEY => ApprovalGroupsPolicy::class,
 		CollectMetadataPolicy::KEY => CollectMetadataPolicy::class,
 		ConfettiPolicy::KEY => ConfettiPolicy::class,
@@ -63,6 +64,7 @@ final class PolicyProviders {
 		LegalInformationPolicy::KEY => LegalInformationPolicy::class,
 		MailSenderStrategyPolicy::KEY => MailSenderStrategyPolicy::class,
 		NotificationDeliveryModePolicy::KEY => NotificationDeliveryModePolicy::class,
+		SearchProviderPolicy::KEY => SearchProviderPolicy::class,
 		SignatureHashAlgorithmPolicy::KEY => SignatureHashAlgorithmPolicy::class,
 		SignatureRejectionPolicy::KEY_ENABLED => SignatureRejectionPolicy::class,
 		SignatureRejectionPolicy::KEY_BEHAVIOR => SignatureRejectionPolicy::class,

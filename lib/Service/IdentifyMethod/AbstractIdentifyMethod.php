@@ -12,13 +12,16 @@ use DateTime;
 use InvalidArgumentException;
 use OC\AppFramework\Http as AppFrameworkHttp;
 use OCA\Libresign\Db\IdentifyMethod;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
 use OCA\Libresign\Events\SendSignNotificationEvent;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
+use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\AbstractSignatureMethod;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExpirationRules\MaximumValidityPolicyValue;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Vendor\Wobeto\EmailBlur\Blur;
 use OCP\Files\NotFoundException;
@@ -102,6 +105,9 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		return array_map(fn (AbstractSignatureMethod $method): array => $method->toArray(), $this->signatureMethods);
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public function getAvailableSignatureMethods(): array {
 		return $this->availableSignatureMethods;
 	}
@@ -229,12 +235,12 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 			$folderService->setUserId($storageUserId);
 			try {
 				$folderService->getFileByNodeId($fileInfo['nodeId']);
-			} catch (NotFoundException) {
+			} catch (NotFoundException $e) {
 				throw new LibresignException(json_encode([
 					'action' => JSActions::ACTION_DO_NOTHING,
 					// TRANSLATORS Error shown during signer identification when the related document cannot be found.
 					'errors' => [['message' => $this->identifyService->getL10n()->t('File not found')]],
-				]), AppFrameworkHttp::STATUS_NOT_FOUND);
+				]), AppFrameworkHttp::STATUS_NOT_FOUND, $e);
 			} finally {
 				$folderService->setUserId($previousUserId);
 			}
@@ -242,11 +248,11 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	}
 
 	protected function throwIfMaximumValidityExpired(): void {
-		$maximumValidity = $this->getRuntimeConfigInt(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, SessionService::NO_MAXIMUM_VALIDITY);
+		$signRequest = $this->identifyService->getSignRequestMapper()->getById($this->getEntity()->getSignRequestId());
+		$maximumValidity = $this->getRequestMaximumValidity($signRequest);
 		if ($maximumValidity <= 0) {
 			return;
 		}
-		$signRequest = $this->identifyService->getSignRequestMapper()->getById($this->getEntity()->getSignRequestId());
 		$now = $this->identifyService->getTimeFactory()->getDateTime();
 		$expirationDate = (clone $signRequest->getCreatedAt())
 			->add(new \DateInterval('PT' . $maximumValidity . 'S'));
@@ -262,16 +268,32 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	protected function throwIfInvalidToken(): void {
 		$code = $this->getEntity()->getCode();
 		if ($code === null || $code === '') {
-			if ($this->codeSentByUser !== null) {
-				// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
-				throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
-			}
-			return;
-		}
-		if (empty($this->codeSentByUser) || !$this->identifyService->getHasher()->verify($this->codeSentByUser, $code)) {
 			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
 			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
 		}
+		if (empty($this->codeSentByUser)) {
+			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
+			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
+		}
+		if ($this->identifyService->isCodeAttemptRefused($this->getEntity())) {
+			$this->throwTooManyCodeAttempts();
+		}
+		if (!$this->identifyService->getHasher()->verify($this->codeSentByUser, $code)) {
+			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
+			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
+		}
+		$this->identifyService->resetCodeAttempts($this->getEntity());
+	}
+
+	protected function throwIfCodeRequestRefused(): void {
+		if ($this->identifyService->isCodeRequestRefused($this->getEntity())) {
+			$this->throwTooManyCodeAttempts();
+		}
+	}
+
+	private function throwTooManyCodeAttempts(): never {
+		// TRANSLATORS Error shown when the signer entered a wrong verification code too many times.
+		throw new LibresignException($this->identifyService->getL10n()->t('Too many invalid codes. Wait 15 minutes and request a new code.'), self::CODE_INVALID_TOKEN);
 	}
 
 	protected function renewSession(): void {
@@ -346,6 +368,30 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		};
 	}
 
+	/**
+	 * The maximum validity stored on the request when it was sent, resolved for
+	 * the requester. Drafts, and requests sent before the value was stored, use the
+	 * current policy of the requester: the signer may have no account, or belong
+	 * to groups with other rules.
+	 */
+	private function getRequestMaximumValidity(SignRequest $signRequest): int {
+		$fileId = $signRequest->getFileId();
+		if ($fileId === null) {
+			return $this->getRuntimeConfigInt(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, SessionService::NO_MAXIMUM_VALIDITY);
+		}
+		$fileMapper = $this->identifyService->getFileMapper();
+		$file = $fileMapper->getById($fileId);
+		if (FileStatusService::isPolicySnapshotFrozen($file, $fileMapper->findEnvelope($file))) {
+			$stored = MaximumValidityPolicyValue::snapshotResolver($fileMapper)->findSnapshot($file);
+			if (isset($stored['seconds'])) {
+				return $stored['seconds'];
+			}
+		}
+		return MaximumValidityPolicyValue::normalize($this->identifyService->getPolicyService()
+			->resolveForUserId(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $file->getUserId())
+			->getEffectiveValue());
+	}
+
 	private function getRuntimeConfigInt(string $key, int $default): int {
 		$resolved = $this->identifyService->getPolicyService()->resolve($key);
 		$value = $resolved->getEffectiveValue();
@@ -398,7 +444,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	private function loadSavedSettings(): void {
 		$config = $this->identifyService->getSavedSettings();
-		$this->settings = array_reduce($config, function ($carry, $config) {
+		$this->settings = array_reduce($config, function (array $carry, array $config): array {
 			if ($config['name'] === $this->name) {
 				return $config;
 			}

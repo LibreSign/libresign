@@ -17,13 +17,13 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
-	public const KEY_MAXIMUM_VALIDITY = 'maximum_validity';
-	public const KEY_RENEWAL_INTERVAL = 'renewal_interval';
-	public const KEY_EXPIRY_IN_DAYS = 'expiry_in_days';
+	public const string KEY_MAXIMUM_VALIDITY = 'maximum_validity';
+	public const string KEY_RENEWAL_INTERVAL = 'renewal_interval';
+	public const string KEY_EXPIRY_IN_DAYS = 'expiry_in_days';
 
-	public const DEFAULT_MAXIMUM_VALIDITY = 0;
-	public const DEFAULT_RENEWAL_INTERVAL = 0;
-	public const DEFAULT_EXPIRY_IN_DAYS = 365;
+	public const int DEFAULT_MAXIMUM_VALIDITY = 0;
+	public const int DEFAULT_RENEWAL_INTERVAL = 0;
+	public const int DEFAULT_EXPIRY_IN_DAYS = 365;
 
 	#[\Override]
 	public function keys(): array {
@@ -39,10 +39,12 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 		$normalizedKey = PolicyKeyNormalizer::normalize($policyKey);
 
 		return match ($normalizedKey) {
+			// A sent request keeps the maximum validity it was sent with.
 			self::KEY_MAXIMUM_VALIDITY => $this->buildDelegableNonNegativeIntPolicy(
 				self::KEY_MAXIMUM_VALIDITY,
 				self::DEFAULT_MAXIMUM_VALIDITY,
 				compositeChildren: [self::KEY_RENEWAL_INTERVAL],
+				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 			),
 			self::KEY_RENEWAL_INTERVAL => $this->buildDelegableNonNegativeIntPolicy(
 				self::KEY_RENEWAL_INTERVAL,
@@ -58,12 +60,14 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 		};
 	}
 
+	/** @param PolicySpec::LIFECYCLE_* $requestLifecycle */
 	private function buildDelegableNonNegativeIntPolicy(
 		string $key,
 		int $defaultValue,
 		array $compositeChildren = [],
 		bool $helper = false,
 		?string $parentPolicyKey = null,
+		string $requestLifecycle = PolicySpec::LIFECYCLE_RUNTIME,
 	): PolicySpec {
 		return $this->buildDelegableIntPolicy(
 			key: $key,
@@ -74,6 +78,7 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 			compositeChildren: $compositeChildren,
 			helper: $helper,
 			parentPolicyKey: $parentPolicyKey,
+			requestLifecycle: $requestLifecycle,
 		);
 	}
 
@@ -96,6 +101,7 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 		);
 	}
 
+	/** @param PolicySpec::LIFECYCLE_* $requestLifecycle */
 	private function buildDelegableIntPolicy(
 		string $key,
 		int $defaultValue,
@@ -105,6 +111,7 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 		array $compositeChildren = [],
 		bool $helper = false,
 		?string $parentPolicyKey = null,
+		string $requestLifecycle = PolicySpec::LIFECYCLE_RUNTIME,
 	): PolicySpec {
 		return new PolicySpec(
 			key: $key,
@@ -114,7 +121,7 @@ final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
 			appConfigKey: $key,
 			supportsUserPreference: $supportsUserPreference,
 			supportsRequestOverride: $supportsRequestOverride,
-			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			requestLifecycle: $requestLifecycle,
 			groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 				$actorRole = $context->getActorRole();
 				if ($actorRole->canManageSystemPolicies) {

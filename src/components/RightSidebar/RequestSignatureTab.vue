@@ -728,11 +728,10 @@ const stopPollingFunction = ref<null | (() => void)>(null)
 const signatureFlowPolicy = computed(() => policiesStore.getPolicy('signature_flow'))
 const footerPolicy = computed(() => policiesStore.getPolicy('add_footer'))
 const observerProfilePolicy = computed(() => policiesStore.getPolicy('enable_observer_profile'))
-const observerProfileEnabled = computed(() => observerProfilePolicy.value?.effectiveValue === true)
 const canChooseSigningOrderAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('signature_flow'))
 const canChooseFooterTemplateAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('add_footer'))
 const isAdminFlowForced = computed(() => !canChooseSigningOrderAtRequestLevel.value)
-// Once sent, a request keeps its signature flow and footer even if it returns to draft, so the status alone does not tell.
+// Once sent, a request keeps its signature flow, footer and observer profile even if it returns to draft, so the status alone does not tell.
 const isPolicySnapshotFrozen = computed(() => filesStore.getFile()?.policySnapshotFrozen === true)
 
 watch(() => policiesStore.getEffectiveValue('identify_methods'), (value) => {
@@ -762,6 +761,24 @@ const signatureFlow = computed(() => {
 	}
 
 	return 'parallel'
+})
+
+const observerProfileEnabled = computed(() => {
+	const file = filesStore.getFile()
+
+	if (isPolicySnapshotFrozen.value) {
+		// The detail strips the stored snapshot and gives its value instead.
+		// An envelope that stores no value of its own keeps the first one its documents store.
+		const storedValue = [file, ...(file?.files ?? [])]
+			.map((document) => document?.metadata?.policy_snapshot?.enable_observer_profile?.effectiveValue)
+			.find((value) => value !== undefined)
+			?? file?.observerProfileEnabled
+		if (storedValue !== undefined) {
+			return storedValue
+		}
+	}
+
+	return observerProfilePolicy.value?.effectiveValue === true
 })
 
 const canSaveSignatureFlowPreference = computed(() => signatureFlowPolicy.value?.canSaveAsUserDefault ?? false)
@@ -1414,10 +1431,14 @@ const debouncedSave = debounce(async () => {
 		const file = filesStore.getFile()
 		const signers = isOrderedNumeric.value ? file?.signers : null
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			signers,
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+		}
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
@@ -1904,8 +1925,9 @@ async function confirmRequestSigner() {
 	} catch (error: unknown) {
 		// TRANSLATORS Error when creating the signature request for one signer fails.
 		showRequestError(error, t('libresign', 'Failed to create signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function sign() {
@@ -1951,15 +1973,21 @@ async function save() {
 	hasLoading.value = true
 	try {
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
 		emit('libresign:show-visible-elements', new CustomEvent('libresign:show-visible-elements'))
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 function viewSignaturePositions() {
@@ -2008,22 +2036,30 @@ async function confirmRequest() {
 	} catch (error: unknown) {
 		// TRANSLATORS Error when creating signature requests for several signers fails.
 		showRequestError(error, t('libresign', 'Failed to create signature requests'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function openManageFiles() {
 	hasLoading.value = true
-	const policy = getPolicyPayloadForSave()
-	const response = await filesStore.saveOrUpdateSignatureRequest({
-		...(policy ? { policy } : {}),
-	})
-	hasLoading.value = false
-	if (response && 'success' in response && response.success === false && response.message) {
-		showError(response.message)
-		return
+	try {
+		const policy = getPolicyPayloadForSave()
+		const response = await filesStore.saveOrUpdateSignatureRequest({
+			...(policy ? { policy } : {}),
+		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
+		showEnvelopeFilesDialog.value = true
+	} catch (error: unknown) {
+		// TRANSLATORS Error when the current signature request cannot be saved.
+		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	showEnvelopeFilesDialog.value = true
 }
 
 function getCurrentFileUrl(file: { file?: string | { url?: string } | null, uuid?: string | null } | null | undefined): string | null {
@@ -2131,7 +2167,7 @@ watch(footerPolicy, () => {
 })
 
 const handleEditSigner = ((event: NextcloudEvent) => {
-	editSigner((event as CustomEvent<EditableRequestSigner>).detail)
+	editSigner(event as unknown as EditableRequestSigner)
 }) as EventHandler<NextcloudEvent>
 
 watch(() => currentFile.value?.status, (newStatus) => {

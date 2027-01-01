@@ -24,7 +24,6 @@ use OCA\Libresign\Service\IdentifyMethod\Whatsapp;
 use OCA\Libresign\Service\IdentifyMethod\Whatsappbusiness;
 use OCA\Libresign\Service\IdentifyMethod\Xmpp;
 use OCP\IL10N;
-use OCP\IUserManager;
 
 /**
  * @psalm-import-type LibresignIdentifyMethodAdminSetting from ResponseDefinitions
@@ -83,7 +82,6 @@ class IdentifyMethodService {
 	public function __construct(
 		private IdentifyMethodMapper $identifyMethodMapper,
 		private IL10N $l10n,
-		IUserManager $userManager,
 		private Account $account,
 		private Email $email,
 		private Signal $signal,
@@ -133,7 +131,7 @@ class IdentifyMethodService {
 	}
 
 	private function mergeWithCurrentIdentifyMethod(IIdentifyMethod $identifyMethod): IIdentifyMethod {
-		if ($this->currentIdentifyMethod === null) {
+		if (!$this->currentIdentifyMethod instanceof IdentifyMethod) {
 			return $identifyMethod;
 		}
 		if ($this->currentIdentifyMethod->getIdentifierKey() === $identifyMethod->getEntity()->getIdentifierKey()
@@ -158,7 +156,7 @@ class IdentifyMethodService {
 		}
 		/** @var IIdentifyMethod */
 		$identifyMethod = clone \OCP\Server::get($className);
-		if (empty($this->currentIdentifyMethod)) {
+		if (!$this->currentIdentifyMethod instanceof IdentifyMethod) {
 			$identifyMethod->cleanEntity();
 		} else {
 			$identifyMethod->setEntity($this->currentIdentifyMethod);
@@ -187,6 +185,9 @@ class IdentifyMethodService {
 		$identifyMethod->validateToRequest();
 	}
 
+	/**
+	 * @param array<string, mixed> $user
+	 */
 	public function setAllEntityData(array $user): void {
 		foreach (($user['identifyMethods'] ?? []) as $identifyMethod) {
 			if (!is_array($identifyMethod) || !isset($identifyMethod['method'], $identifyMethod['value'])) {
@@ -209,7 +210,7 @@ class IdentifyMethodService {
 		foreach ($settings as $setting) {
 			if ($setting['name'] === $methodName) {
 				$requirement = IdentifyMethodRequirement::tryFrom((string)($setting['requirement'] ?? ''));
-				return $requirement?->value ?? IdentifyMethodRequirement::OPTIONAL->value;
+				return $requirement->value ?? IdentifyMethodRequirement::OPTIONAL->value;
 			}
 		}
 		return IdentifyMethodRequirement::OPTIONAL->value;
@@ -218,7 +219,7 @@ class IdentifyMethodService {
 	/**
 	 * @return array<IIdentifyMethod>
 	 */
-	public function getByUserData(array $data) {
+	public function getByUserData(array $data): array {
 		$return = [];
 		foreach ($data as $method => $identifyValue) {
 			$this->setCurrentIdentifyMethod();
@@ -260,7 +261,7 @@ class IdentifyMethodService {
 	 * @return array<int, array<string,array<IIdentifyMethod>>>
 	 */
 	public function getIdentifyMethodsFromSignRequestIds(array $signRequestIds): array {
-		if (empty($signRequestIds)) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 
@@ -292,16 +293,8 @@ class IdentifyMethodService {
 		$matrix = $this->getIdentifyMethodsFromSignRequestId($signRequestId);
 		[$identifiedMethod, $firstMethod] = $this->findMethodsInMatrix($matrix);
 
-		if ($identifiedMethod !== null) {
-			return $identifiedMethod;
-		}
-
-		if ($firstMethod !== null) {
-			return $firstMethod;
-		}
-
 		// TRANSLATORS Error shown when the chosen method to identify the signer (account, email, SMS, etc.) is invalid.
-		throw new LibresignException($this->l10n->t('Invalid identification method'), 1);
+		return $identifiedMethod ?? $firstMethod ?? throw new LibresignException($this->l10n->t('Invalid identification method'), 1);
 	}
 
 	/**
@@ -524,7 +517,7 @@ class IdentifyMethodService {
 			}
 		}
 
-		if ($signatureMethodEnabled === '' && !empty($signatureMethods)) {
+		if ($signatureMethodEnabled === '' && $signatureMethods !== []) {
 			$signatureMethodEnabled = (string)array_key_first($signatureMethods);
 		}
 
@@ -534,7 +527,7 @@ class IdentifyMethodService {
 		$defaultPolicyFactor = [
 			'name' => $settings['name'],
 			'enabled' => (bool)($settings['enabled'] ?? true),
-			'requirement' => $requirement?->value ?? IdentifyMethodRequirement::REQUIRED->value,
+			'requirement' => $requirement->value ?? IdentifyMethodRequirement::REQUIRED->value,
 			'signatureMethods' => $signatureMethods,
 			'signatureMethodEnabled' => $signatureMethodEnabled,
 		];
@@ -549,7 +542,7 @@ class IdentifyMethodService {
 	 * Supports fallbacks for older LibreSign versions and converts to standard
 	 * identifier format (account:uid or email:value).
 	 *
-	 * @param array $chainArr Certificate chain array with subject and extensions
+	 * @param array<string, mixed> $chainArr Certificate chain array with subject and extensions
 	 * @param string $host Host domain for email matching
 	 * @return string|null Resolved identifier in format "type:value" or null
 	 */

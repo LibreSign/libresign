@@ -280,7 +280,7 @@ final class PolicySpecTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: [],
-			validator: static function (mixed $value, PolicyContext $context): void {
+			validator: static function (mixed $value, PolicyContext $context): never {
 				throw new \DomainException('custom validation failed');
 			},
 			supportsRequestOverride: true,
@@ -302,12 +302,12 @@ final class PolicySpecTest extends TestCase {
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 		);
 
-		$this->assertTrue($spec->$method());
+		$this->assertTrue($spec->{$method}());
 	}
 
 	#[DataProvider('provideSupportFlagsDisabled')]
 	public function testSupportFlagsCanBeDisabled(PolicySpec $spec, string $method): void {
-		$this->assertFalse($spec->$method());
+		$this->assertFalse($spec->{$method}());
 	}
 
 	/** @return array<string, array{0: string}> */
@@ -399,7 +399,7 @@ final class PolicySpecTest extends TestCase {
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 			supportsGroupAdminDelegation: true,
-			delegatedValueValidator: static function (): void {
+			delegatedValueValidator: static function (): never {
 				throw new \DomainException('delegation rule violated');
 			},
 		);

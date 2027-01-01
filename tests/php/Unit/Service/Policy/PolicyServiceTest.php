@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Policy;
 
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -189,7 +190,11 @@ final class PolicyServiceTest extends TestCase {
 
 		$this->source
 			->method('loadGroupPolicies')
-			->with(DocMdpPolicy::KEY, $this->callback(static fn ($context): bool => $context->getUserId() === 'john' && $context->getGroups() === ['finance']))
+			->with(DocMdpPolicy::KEY, $this->callback(static function ($context): bool {
+				self::assertSame('john', $context->getUserId());
+				self::assertSame(['finance'], $context->getGroups());
+				return true;
+			}))
 			->willReturn([(new PolicyLayer())
 				->setScope('group')
 				->setValue(2)
@@ -391,7 +396,10 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
+				$this->callback(static function ($context): bool {
+					self::assertSame('user1', $context->getUserId());
+					return true;
+				}),
 				'ordered_numeric',
 				true,
 			);
@@ -466,7 +474,10 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
+				$this->callback(static function ($context): bool {
+					self::assertSame('user1', $context->getUserId());
+					return true;
+				}),
 				'ordered_numeric',
 				false,
 			);
@@ -533,7 +544,10 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
+				$this->callback(static function ($context): bool {
+					self::assertSame('user1', $context->getUserId());
+					return true;
+				}),
 				'ordered_numeric',
 				false,
 			);
@@ -806,12 +820,12 @@ final class PolicyServiceTest extends TestCase {
 		$this->source->method('loadRequestOverride')->willReturn(null);
 		$this->source
 			->method('loadUserPreference')
-			->willReturnCallback(static function (string $policyKey, $context): ?PolicyLayer {
+			->willReturnCallback(static function (string $policyKey, PolicyContext $context): ?PolicyLayer {
 				if ($policyKey !== SignatureFlowPolicy::KEY) {
 					return null;
 				}
 
-				if (!is_object($context) || !method_exists($context, 'getUserId')) {
+				if (!method_exists($context, 'getUserId')) {
 					return null;
 				}
 
@@ -1089,12 +1103,12 @@ final class PolicyServiceTest extends TestCase {
 			->method('loadGroupPolicies')
 			->with(RequestSignGroupsPolicy::KEY, $this->callback(static function ($context): bool {
 				$role = $context->getActorRole();
-
-				return $context->getUserId() === 'group-admin'
-					&& $context->getGroups() === ['board', 'company']
-					&& $role->canManageSystemPolicies === false
-					&& $role->canManageGroupPolicies === true
-					&& $role->manageableGroupCount === 2;
+				self::assertSame('group-admin', $context->getUserId());
+				self::assertSame(['board', 'company'], $context->getGroups());
+				self::assertFalse($role->canManageSystemPolicies);
+				self::assertTrue($role->canManageGroupPolicies);
+				self::assertSame(2, $role->manageableGroupCount);
+				return true;
 			}))
 			->willReturn([
 				(new PolicyLayer())
@@ -1179,12 +1193,12 @@ final class PolicyServiceTest extends TestCase {
 			->method('loadGroupPolicies')
 			->with(RequestSignGroupsPolicy::KEY, $this->callback(static function ($context): bool {
 				$role = $context->getActorRole();
-
-				return $context->getUserId() === 'group-admin'
-					&& $context->getGroups() === ['company']
-					&& $role->canManageSystemPolicies === false
-					&& $role->canManageGroupPolicies === true
-					&& $role->manageableGroupCount === 1;
+				self::assertSame('group-admin', $context->getUserId());
+				self::assertSame(['company'], $context->getGroups());
+				self::assertFalse($role->canManageSystemPolicies);
+				self::assertTrue($role->canManageGroupPolicies);
+				self::assertSame(1, $role->manageableGroupCount);
+				return true;
 			}))
 			->willReturn([]);
 
@@ -2175,9 +2189,9 @@ final class PolicyServiceTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider provideLegalInformationResolutionCases
 	 * @param list<PolicyLayer> $groupPolicies
 	 */
+	#[DataProvider('provideLegalInformationResolutionCases')]
 	public function testResolveKnownPolicyStatesForUserIdResolvesRequesterLegalInformation(
 		?PolicyLayer $systemPolicy,
 		array $groupPolicies,
@@ -2200,7 +2214,7 @@ final class PolicyServiceTest extends TestCase {
 			->with($user)
 			->willReturn(['admin']);
 
-		$this->source
+		$this->source->expects($this->atLeast(1))
 			->method('loadSystemPolicy')
 			->willReturnMap([
 				[LegalInformationPolicy::KEY, $systemPolicy],
@@ -2208,7 +2222,7 @@ final class PolicyServiceTest extends TestCase {
 
 		$this->source
 			->method('loadAllGroupPolicies')
-			->willReturnCallback(static function (array $policyKeys, $context) use ($groupPolicies): array {
+			->willReturnCallback(static function (array $policyKeys, PolicyContext $context) use ($groupPolicies): array {
 				if ($context->getUserId() !== 'requester' || !in_array(LegalInformationPolicy::KEY, $policyKeys, true)) {
 					return [];
 				}
@@ -2220,8 +2234,8 @@ final class PolicyServiceTest extends TestCase {
 
 		$this->source
 			->method('loadAllUserPolicies')
-			->willReturnCallback(static function (array $policyKeys, $context) use ($userPolicy): array {
-				if ($context->getUserId() !== 'requester' || !in_array(LegalInformationPolicy::KEY, $policyKeys, true) || $userPolicy === null) {
+			->willReturnCallback(static function (array $policyKeys, PolicyContext $context) use ($userPolicy): array {
+				if ($context->getUserId() !== 'requester' || !in_array(LegalInformationPolicy::KEY, $policyKeys, true) || !$userPolicy instanceof PolicyLayer) {
 					return [];
 				}
 

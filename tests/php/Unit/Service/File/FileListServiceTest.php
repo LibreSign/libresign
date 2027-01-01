@@ -30,6 +30,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class FileListServiceTest extends TestCase {
 	private SignRequestMapper&MockObject $signRequestMapper;
@@ -38,16 +39,15 @@ final class FileListServiceTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private IURLGenerator&MockObject $urlGenerator;
 	private IAppConfig&MockObject $appConfig;
-	private IL10N&MockObject $l10n;
+	private IL10N&Stub $l10n;
 	private IUserManager&MockObject $userManager;
 	private FolderService&MockObject $folderService;
 	private SignatureRejectionVisibilityService $signatureRejectionVisibilityService;
-	private SignatureRejectionPolicyService&MockObject $signatureRejectionPolicyService;
 	/** @var array<string, mixed> */
 	private ?SignatureRejectionPolicyConfig $rejectionPolicy = null;
 	private IUser&MockObject $user;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
@@ -56,14 +56,14 @@ final class FileListServiceTest extends TestCase {
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->l10n = $this->createMock(IL10N::class);
+		$this->l10n = $this->createStub(IL10N::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->folderService = $this->createMock(FolderService::class);
-		$this->signatureRejectionPolicyService = $this->createMock(SignatureRejectionPolicyService::class);
-		$this->signatureRejectionPolicyService->method('getConfig')->willReturnCallback(fn (): SignatureRejectionPolicyConfig => $this->rejectionPolicy ?? SignatureRejectionPolicyConfig::defaults());
+		$signatureRejectionPolicyService = $this->createMock(SignatureRejectionPolicyService::class);
+		$signatureRejectionPolicyService->method('getConfig')->willReturnCallback(fn (): SignatureRejectionPolicyConfig => $this->rejectionPolicy ?? SignatureRejectionPolicyConfig::defaults());
 		$visibilityL10n = $this->createMock(IL10N::class);
 		$visibilityL10n->method('t')->willReturnCallback(static fn (string $text, array $params = []): string => vsprintf($text, $params));
-		$this->signatureRejectionVisibilityService = new SignatureRejectionVisibilityService($this->signatureRejectionPolicyService, $visibilityL10n);
+		$this->signatureRejectionVisibilityService = new SignatureRejectionVisibilityService($signatureRejectionPolicyService, $visibilityL10n);
 
 		$this->user = $this->createMock(IUser::class);
 	}
@@ -450,7 +450,7 @@ final class FileListServiceTest extends TestCase {
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
 
 		$this->fileElementService->method('formatVisibleElements')->willReturnCallback(
-			fn ($elements): array => array_map(fn ($el): array => ['signRequestId' => $el->getSignRequestId()], $elements)
+			fn (array $elements): array => array_map(fn ($el): array => ['signRequestId' => $el->getSignRequestId()], $elements)
 		);
 
 		$service = $this->getService();
@@ -593,6 +593,9 @@ final class FileListServiceTest extends TestCase {
 				public function setRouteName(string $routeName): void {
 				}
 
+				/**
+				 * @return array<string, int|null>
+				 */
 				public function getPagination(int $page, int $length, array $filter): array {
 					return [
 						'total' => 1,
@@ -666,7 +669,7 @@ final class FileListServiceTest extends TestCase {
 		$mockAdminUser = $this->createMock(IUser::class);
 		$mockAdminUser->method('getDisplayName')->willReturn('Admin Name');
 
-		$this->userManager->method('get')->willReturnMap([
+		$this->userManager->expects($this->atLeastOnce())->method('get')->willReturnMap([
 			['creator123', $mockCreatorUser],
 			['admin', $mockAdminUser],
 		]);
@@ -698,7 +701,7 @@ final class FileListServiceTest extends TestCase {
 		$mockAdminUser = $this->createMock(IUser::class);
 		$mockAdminUser->method('getDisplayName')->willReturn('Admin Name');
 
-		$this->userManager->method('get')->willReturnMap([
+		$this->userManager->expects($this->atLeast(2))->method('get')->willReturnMap([
 			['creator123', $mockCreatorUser],
 			['admin', $mockAdminUser],
 		]);
@@ -730,7 +733,7 @@ final class FileListServiceTest extends TestCase {
 		$mockAdminUser = $this->createMock(IUser::class);
 		$mockAdminUser->method('getDisplayName')->willReturn('Admin Name');
 
-		$this->userManager->method('get')->willReturnMap([
+		$this->userManager->expects($this->atLeast(2))->method('get')->willReturnMap([
 			['creator123', $mockCreatorUser],
 			['admin', $mockAdminUser],
 		]);
@@ -957,7 +960,7 @@ final class FileListServiceTest extends TestCase {
 		$fileNodeA->method('getSize')->willReturn(1024);
 		$fileNodeB = $this->createMock(NodeFile::class);
 		$fileNodeB->method('getSize')->willReturn(2048);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['creator123', 200, $fileNodeA],
 			['creator123', 300, $fileNodeB],
 		]);
@@ -1163,8 +1166,8 @@ final class FileListServiceTest extends TestCase {
 		return $byId;
 	}
 
-	private const REDACTED = ['displayStatus' => 'not_signed', 'status' => null, 'statusText' => 'Not signed', 'rejection' => null];
-	private const SIGNED = ['displayStatus' => 'signed', 'status' => 2, 'statusText' => 'Signed', 'rejection' => null];
+	private const array REDACTED = ['displayStatus' => 'not_signed', 'status' => null, 'statusText' => 'Not signed', 'rejection' => null];
+	private const array SIGNED = ['displayStatus' => 'signed', 'status' => 2, 'statusText' => 'Signed', 'rejection' => null];
 
 	/**
 	 * Regression #8388: the detailed file, the file with children and the
@@ -1301,28 +1304,6 @@ final class FileListServiceTest extends TestCase {
 		$element->setLly(200);
 		$element->setMetadata([]);
 		return $element;
-	}
-
-	public function testEnrichValidatedFileSignersGeolocationMetadataAddsFrozenRequirement(): void {
-		$signRequest = $this->createSigner(100, 1);
-		$signRequest->setMetadata(['deviceGeolocationRequirement' => 'required']);
-
-		$this->signRequestMapper->method('getById')->with(100)->willReturn($signRequest);
-		$this->user->method('getUID')->willReturn('admin');
-
-		$file = [
-			'requested_by' => ['userId' => 'admin', 'displayName' => 'Admin'],
-			'signers' => [[
-				'signRequestId' => 100,
-				'me' => true,
-				'displayName' => 'Admin',
-			]],
-		];
-
-		$service = $this->getService();
-		$result = $service->enrichValidatedFileSignersGeolocationMetadata($file, $this->user);
-
-		$this->assertSame('required', $result['signers'][0]['metadata']['deviceGeolocationRequirement']);
 	}
 
 	private function createIdentifyMethod(string $key, string $value): \OCA\Libresign\Db\IdentifyMethod {
