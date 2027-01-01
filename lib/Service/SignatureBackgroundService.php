@@ -26,7 +26,7 @@ use OCP\ITempManager;
 
 class SignatureBackgroundService {
 	use TSimpleFile;
-	public const SCALE_FACTOR = 3;
+	public const int SCALE_FACTOR = 3;
 
 	public function __construct(
 		private IAppData $appData,

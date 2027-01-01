@@ -408,7 +408,7 @@ class FileMapper extends CachedQBMapper {
 	}
 
 	/** After this long without a status change, a signing job is treated as interrupted. */
-	public const SIGNING_STALE_AFTER_MINUTES = 10;
+	public const int SIGNING_STALE_AFTER_MINUTES = 10;
 
 	/**
 	 * Find files stuck in SIGNING_IN_PROGRESS status older than threshold

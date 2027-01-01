@@ -29,7 +29,7 @@ use OCP\IL10N;
  * @psalm-import-type LibresignSessionElement from ResponseDefinitions
  */
 class EmailSignerElementsService {
-	public const STORAGE_FOLDER = 'email_signer_elements';
+	public const string STORAGE_FOLDER = 'email_signer_elements';
 	private const array TYPES = ['signature', 'initial'];
 	/** Strongest method first: when several are enabled, the strongest one is required */
 	private const array CONFIRM_METHODS = [

@@ -15,7 +15,7 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\LibresignException;
 
 class SignatureRejectionService {
-	public const MAX_COMMENT_LENGTH = SignatureRejectionRules::MAX_COMMENT_LENGTH;
+	public const int MAX_COMMENT_LENGTH = SignatureRejectionRules::MAX_COMMENT_LENGTH;
 
 	public function __construct(
 		private SignatureRejectionRules $rules,

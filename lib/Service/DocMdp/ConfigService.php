@@ -19,7 +19,7 @@ use OCP\IL10N;
  * @psalm-import-type LibresignDocMdpLevelOption from \OCA\Libresign\InternalTypeAliases
  */
 class ConfigService {
-	private const DEFAULT_LEVEL = DocMdpLevel::NOT_CERTIFIED;
+	private const DocMdpLevel DEFAULT_LEVEL = DocMdpLevel::NOT_CERTIFIED;
 
 	public function __construct(
 		private PolicyService $policyService,

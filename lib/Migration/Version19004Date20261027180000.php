@@ -29,7 +29,7 @@ final class Version19004Date20261027180000 extends SimpleMigrationStep {
 		'groups_request_sign' => IAppConfig::VALUE_STRING,
 	];
 
-	private const VALUE_TYPE_BITS = IAppConfig::VALUE_MIXED
+	private const int VALUE_TYPE_BITS = IAppConfig::VALUE_MIXED
 		| IAppConfig::VALUE_STRING
 		| IAppConfig::VALUE_INT
 		| IAppConfig::VALUE_FLOAT

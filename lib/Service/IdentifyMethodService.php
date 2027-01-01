@@ -31,22 +31,22 @@ use OCP\IL10N;
  * @psalm-import-type LibresignPolicySnapshotSignatureMethodSetting from ResponseDefinitions
  */
 class IdentifyMethodService {
-	public const IDENTIFY_ACCOUNT = 'account';
-	public const IDENTIFY_EMAIL = 'email';
-	public const IDENTIFY_SIGNAL = 'signal';
-	public const IDENTIFY_TELEGRAM = 'telegram';
-	public const IDENTIFY_SMS = 'sms';
-	public const IDENTIFY_WHATSAPP = 'whatsapp';
-	public const IDENTIFY_WHATSAPP_BUSINESS = 'whatsappbusiness';
-	public const IDENTIFY_XMPP = 'xmpp';
-	public const IDENTIFY_PHONE_METHODS = [
+	public const string IDENTIFY_ACCOUNT = 'account';
+	public const string IDENTIFY_EMAIL = 'email';
+	public const string IDENTIFY_SIGNAL = 'signal';
+	public const string IDENTIFY_TELEGRAM = 'telegram';
+	public const string IDENTIFY_SMS = 'sms';
+	public const string IDENTIFY_WHATSAPP = 'whatsapp';
+	public const string IDENTIFY_WHATSAPP_BUSINESS = 'whatsappbusiness';
+	public const string IDENTIFY_XMPP = 'xmpp';
+	public const array IDENTIFY_PHONE_METHODS = [
 		self::IDENTIFY_WHATSAPP,
 		self::IDENTIFY_WHATSAPP_BUSINESS,
 		self::IDENTIFY_SMS,
 		self::IDENTIFY_TELEGRAM,
 		self::IDENTIFY_SIGNAL,
 	];
-	public const IDENTIFY_TWOFACTOR_GATEWAY_METHODS = [
+	public const array IDENTIFY_TWOFACTOR_GATEWAY_METHODS = [
 		self::IDENTIFY_SMS,
 		self::IDENTIFY_SIGNAL,
 		self::IDENTIFY_TELEGRAM,
@@ -54,9 +54,9 @@ class IdentifyMethodService {
 		self::IDENTIFY_WHATSAPP_BUSINESS,
 		self::IDENTIFY_XMPP,
 	];
-	public const IDENTIFY_PASSWORD = 'password';
-	public const IDENTIFY_CLICK_TO_SIGN = 'clickToSign';
-	public const IDENTIFY_METHODS = [
+	public const string IDENTIFY_PASSWORD = 'password';
+	public const string IDENTIFY_CLICK_TO_SIGN = 'clickToSign';
+	public const array IDENTIFY_METHODS = [
 		self::IDENTIFY_ACCOUNT,
 		self::IDENTIFY_EMAIL,
 		self::IDENTIFY_SIGNAL,

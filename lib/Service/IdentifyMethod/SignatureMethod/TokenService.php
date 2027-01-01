@@ -16,7 +16,7 @@ use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
 
 class TokenService {
-	public const TOKEN_LENGTH = 6;
+	public const int TOKEN_LENGTH = 6;
 
 	public function __construct(
 		private ISecureRandom $secureRandom,

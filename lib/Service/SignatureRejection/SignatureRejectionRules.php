@@ -17,7 +17,7 @@ use OCA\Libresign\Exception\LibresignException;
 use OCP\IL10N;
 
 class SignatureRejectionRules {
-	public const MAX_COMMENT_LENGTH = 4096;
+	public const int MAX_COMMENT_LENGTH = 4096;
 
 	public function __construct(
 		private SignatureRejectionPolicyService $policies,

@@ -20,9 +20,9 @@ use OCP\ICacheFactory;
 
 class ProgressService {
 	private ICache $cache;
-	public const ERROR_KEY_PREFIX = 'libresign_sign_request_error_';
-	public const FILE_ERROR_KEY_PREFIX = 'libresign_file_error_';
-	public const ERROR_CACHE_TTL = 300;
+	public const string ERROR_KEY_PREFIX = 'libresign_sign_request_error_';
+	public const string FILE_ERROR_KEY_PREFIX = 'libresign_file_error_';
+	public const int ERROR_CACHE_TTL = 300;
 	/** @var array<string, array> */
 	private array $signRequestErrors = [];
 	/** @var array<string, array> */

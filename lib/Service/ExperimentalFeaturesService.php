@@ -12,7 +12,7 @@ use OCA\Libresign\AppInfo\Application;
 use OCP\IAppConfig;
 
 class ExperimentalFeaturesService {
-	public const APP_CONFIG_KEY = 'experimental_features';
+	public const string APP_CONFIG_KEY = 'experimental_features';
 
 	public function __construct(
 		private IAppConfig $appConfig,

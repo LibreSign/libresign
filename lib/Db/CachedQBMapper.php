@@ -19,7 +19,7 @@ use OCP\IDBConnection;
  * @template-extends QBMapper<T>
  */
 abstract class CachedQBMapper extends QBMapper {
-	protected const DEFAULT_CACHE_TTL = 30;
+	protected const int DEFAULT_CACHE_TTL = 30;
 
 	private ?ICache $cache = null;
 

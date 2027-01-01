@@ -17,9 +17,9 @@ enum SignatureFlow: string {
 	case PARALLEL = 'parallel';
 	case ORDERED_NUMERIC = 'ordered_numeric';
 
-	public const NUMERIC_NONE = 0;
-	public const NUMERIC_PARALLEL = 1;
-	public const NUMERIC_ORDERED_NUMERIC = 2;
+	public const int NUMERIC_NONE = 0;
+	public const int NUMERIC_PARALLEL = 1;
+	public const int NUMERIC_ORDERED_NUMERIC = 2;
 
 	public function toNumeric(): int {
 		return match($this) {

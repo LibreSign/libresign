@@ -14,7 +14,7 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCP\EventDispatcher\Event;
 
 class SignatureRejectedEvent extends Event {
-	public const SIGNATURE_REJECTED = 'libresign_signature_rejected';
+	public const string SIGNATURE_REJECTED = 'libresign_signature_rejected';
 
 	public function __construct(
 		private SignRequest $signRequest,

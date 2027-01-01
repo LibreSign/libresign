@@ -17,7 +17,7 @@ use OCP\IConfig;
 use OCP\IPhoneNumberUtil;
 
 class ManualPhonePlugin implements ISearchPlugin {
-	public const TYPE_SIGNER_MANUAL_PHONE = 53;
+	public const int TYPE_SIGNER_MANUAL_PHONE = 53;
 
 	public function __construct(
 		private IConfig $config,

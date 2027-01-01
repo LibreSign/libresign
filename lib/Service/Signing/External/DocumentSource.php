@@ -15,7 +15,7 @@ use OCP\Files\File as NextcloudFile;
 use OCP\Lock\ILockingProvider;
 
 final class DocumentSource {
-	private const MAX_INPUT_BYTES = 25 * 1024 * 1024;
+	private const int MAX_INPUT_BYTES = 25 * 1024 * 1024;
 
 	public function __construct(
 		private FileMapper $files,
