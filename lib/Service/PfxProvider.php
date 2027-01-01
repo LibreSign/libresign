@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service;
 
-use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
+use OCA\Libresign\Handler\SignEngine\IPkcs12SignEngineHandler;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Security\Events\GenerateSecurePasswordEvent;
 use OCP\Security\ISecureRandom;
@@ -25,7 +25,7 @@ class PfxProvider {
 	 * @return array{pfx: string, password: ?string}
 	 */
 	public function getOrGeneratePfx(
-		SignEngineHandler $engine,
+		IPkcs12SignEngineHandler $engine,
 		bool $signWithoutPassword,
 		?string $signatureMethodName,
 		string $userUniqueIdentifier,
