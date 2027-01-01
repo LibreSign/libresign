@@ -155,7 +155,7 @@ class SignRequestMapper extends CachedQBMapper {
 			->where(
 				$qb->expr()->eq('uuid', $qb->createNamedParameter($uuid))
 			);
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;
@@ -188,7 +188,7 @@ class SignRequestMapper extends CachedQBMapper {
 			->andWhere(
 				$qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT))
 			);
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;
@@ -202,7 +202,7 @@ class SignRequestMapper extends CachedQBMapper {
 			->where($qb->expr()->eq('im.identifier_key', $qb->createNamedParameter($identifyMethod->getEntity()->getIdentifierKey())))
 			->andWhere($qb->expr()->eq('im.identifier_value', $qb->createNamedParameter($identifyMethod->getEntity()->getIdentifierValue())))
 			->andWhere($qb->expr()->eq('sr.file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;
@@ -260,7 +260,7 @@ class SignRequestMapper extends CachedQBMapper {
 			->where(
 				$qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT))
 			);
-		/** @var SignRequest[] */
+		/** @var SignRequest[] $signers */
 		$signers = $this->findEntities($qb);
 		foreach ($signers as $signRequest) {
 			$this->cacheEntity($signRequest);
@@ -294,7 +294,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT))
 			);
 
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;
@@ -323,7 +323,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('f.parent_file_id', $qb->createNamedParameter($parentFileId, IQueryBuilder::PARAM_INT))
 			);
 
-		/** @var SignRequest[] */
+		/** @var SignRequest[] $signRequests */
 		$signRequests = $this->findEntities($qb);
 		foreach ($signRequests as $signRequest) {
 			$this->cacheEntity($signRequest);
@@ -464,7 +464,7 @@ class SignRequestMapper extends CachedQBMapper {
 			)
 			->orderBy('sr.id', 'ASC');
 
-		/** @var SignRequest[] */
+		/** @var SignRequest[] $signers */
 		$signers = $this->findEntities($qb);
 		foreach ($signers as $signRequest) {
 			$this->cacheEntity($signRequest);
@@ -487,7 +487,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('f.node_id', $qb->createNamedParameter($nodeId, IQueryBuilder::PARAM_INT))
 			);
 
-		/** @var SignRequest[] */
+		/** @var SignRequest[] $signers */
 		$signers = $this->findEntities($qb);
 		foreach ($signers as $signRequest) {
 			$this->cacheEntity($signRequest);
@@ -510,7 +510,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('f.uuid', $qb->createNamedParameter($uuid))
 			);
 
-		/** @var SignRequest[] */
+		/** @var SignRequest[] $signers */
 		$signers = $this->findEntities($qb);
 		foreach ($signers as $signRequest) {
 			$this->cacheEntity($signRequest);
@@ -527,7 +527,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('sr.uuid', $qb->createNamedParameter($uuid))
 			);
 
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;
@@ -543,7 +543,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('f.node_id', $qb->createNamedParameter($file_id, IQueryBuilder::PARAM_INT))
 			);
 
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;
@@ -562,7 +562,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('sr.email', $qb->createNamedParameter($email))
 			);
 
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;
@@ -580,7 +580,7 @@ class SignRequestMapper extends CachedQBMapper {
 				$qb->expr()->eq('sr.id', $qb->createNamedParameter($signRequestId))
 			);
 
-		/** @var SignRequest */
+		/** @var SignRequest $signRequest */
 		$signRequest = $this->findEntity($qb);
 		$this->cacheEntity($signRequest);
 		return $signRequest;

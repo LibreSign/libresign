@@ -154,7 +154,7 @@ class IdentifyMethodService {
 				throw new LibresignException($this->l10n->t('Invalid identification method'));
 			}
 		}
-		/** @var IIdentifyMethod */
+		/** @var IIdentifyMethod $identifyMethod */
 		$identifyMethod = clone \OCP\Server::get($className);
 		if (!$this->currentIdentifyMethod instanceof IdentifyMethod) {
 			$identifyMethod->cleanEntity();

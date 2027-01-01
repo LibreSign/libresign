@@ -35,7 +35,7 @@ class PermissionSetBindingMapper extends CachedQBMapper {
 			->from($this->getTableName())
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
 
-		/** @var PermissionSetBinding */
+		/** @var PermissionSetBinding $entity */
 		$entity = $this->findEntity($qb);
 		$this->cacheEntity($entity);
 		return $entity;
@@ -51,7 +51,7 @@ class PermissionSetBindingMapper extends CachedQBMapper {
 			->where($qb->expr()->eq('target_type', $qb->createNamedParameter($targetType)))
 			->andWhere($qb->expr()->eq('target_id', $qb->createNamedParameter($targetId)));
 
-		/** @var PermissionSetBinding */
+		/** @var PermissionSetBinding $entity */
 		$entity = $this->findEntity($qb);
 		$this->cacheEntity($entity);
 		return $entity;
@@ -72,7 +72,7 @@ class PermissionSetBindingMapper extends CachedQBMapper {
 			->where($qb->expr()->eq('target_type', $qb->createNamedParameter($targetType)))
 			->andWhere($qb->expr()->in('target_id', $qb->createNamedParameter($targetIds, IQueryBuilder::PARAM_STR_ARRAY)));
 
-		/** @var list<PermissionSetBinding> */
+		/** @var list<PermissionSetBinding> $entities */
 		$entities = $this->findEntities($qb);
 		foreach ($entities as $entity) {
 			$this->cacheEntity($entity);
@@ -90,7 +90,7 @@ class PermissionSetBindingMapper extends CachedQBMapper {
 			->from($this->getTableName())
 			->where($qb->expr()->eq('target_type', $qb->createNamedParameter($targetType)));
 
-		/** @var list<PermissionSetBinding> */
+		/** @var list<PermissionSetBinding> $entities */
 		$entities = $this->findEntities($qb);
 		foreach ($entities as $entity) {
 			$this->cacheEntity($entity);

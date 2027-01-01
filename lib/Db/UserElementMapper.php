@@ -62,7 +62,7 @@ class UserElementMapper extends QBMapper {
 			);
 			$row = $this->findOneQuery($qb);
 		}
-		/** @var UserElement */
+		/** @var UserElement $userElement */
 		$userElement = $this->mapRowToEntity($row);
 		return $userElement;
 	}
