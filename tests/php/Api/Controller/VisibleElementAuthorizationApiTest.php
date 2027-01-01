@@ -81,7 +81,7 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 			$qb = $db->getQueryBuilder();
 			$qb->select('id', 'file_id', 'sign_request_id', 'type', 'page', 'llx', 'lly', 'urx', 'ury')
 				->from('libresign_file_element')
-				->orderBy('id', 'ASC');
+				->orderBy('id', \SortDirection::Ascending);
 			$result = $qb->executeQuery();
 			try {
 				return $result->fetchAllAssociative();
@@ -328,7 +328,7 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 		$qb = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
 		$qb->select('id', 'file_id', 'sign_request_id', 'type', 'page', 'llx', 'lly', 'urx', 'ury')
 			->from('libresign_file_element')
-			->orderBy('id', 'ASC');
+			->orderBy('id', \SortDirection::Ascending);
 		$result = $qb->executeQuery();
 		$rows = $result->fetchAll();
 		$result->closeCursor();

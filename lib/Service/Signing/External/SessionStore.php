@@ -217,7 +217,7 @@ final class SessionStore {
 			->andWhere($qb->expr()->in('status', $qb->createNamedParameter(
 				['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY,
 			)))
-			->orderBy('id', 'ASC')->setMaxResults(101);
+			->orderBy('id', \SortDirection::Ascending)->setMaxResults(101);
 		if ($integrationId !== null) {
 			$qb->andWhere($qb->expr()->eq('integration_id', $qb->createNamedParameter($integrationId)));
 		}

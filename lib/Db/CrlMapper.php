@@ -145,7 +145,7 @@ class CrlMapper extends QBMapper {
 					$qb->expr()->gte('valid_to', $qb->createNamedParameter(new \DateTime(), IQueryBuilder::PARAM_DATE)),
 				)
 			)
-			->orderBy('revoked_at', 'DESC');
+			->orderBy('revoked_at', \SortDirection::Descending);
 
 		if ($instanceId !== '') {
 			$qb->andWhere($qb->expr()->eq('instance_id', $qb->createNamedParameter($instanceId)));
@@ -247,9 +247,9 @@ class CrlMapper extends QBMapper {
 			->andWhere($qb->expr()->isNotNull('engine'))
 			->andWhere($qb->expr()->neq('instance_id', $qb->createNamedParameter('')))
 			->andWhere($qb->expr()->neq('engine', $qb->createNamedParameter('')))
-			->orderBy('instance_id', 'ASC')
-			->addOrderBy('generation', 'ASC')
-			->addOrderBy('engine', 'ASC');
+			->orderBy('instance_id', \SortDirection::Ascending)
+			->addOrderBy('generation', \SortDirection::Ascending)
+			->addOrderBy('engine', \SortDirection::Ascending);
 
 		$result = $qb->executeQuery();
 		$scopes = [];
@@ -383,8 +383,8 @@ class CrlMapper extends QBMapper {
 				$qb->addOrderBy($field, $direction);
 			}
 		} else {
-			$qb->orderBy('revoked_at', 'DESC')
-				->addOrderBy('issued_at', 'DESC');
+			$qb->orderBy('revoked_at', \SortDirection::Descending)
+				->addOrderBy('issued_at', \SortDirection::Descending);
 		}
 
 		$offset = ($page - 1) * $length;

@@ -55,9 +55,9 @@ class PendingSignatureFinder {
 				$qb->expr()->neq('f.signature_flow', $qb->createNamedParameter(SignatureFlow::NUMERIC_ORDERED_NUMERIC, IQueryBuilder::PARAM_INT)),
 				$this->hasNoEarlierSignerWaiting($qb),
 			))
-			->orderBy('f.created_at', 'DESC')
-			->addOrderBy('f.id', 'DESC')
-			->addOrderBy('sr.id', 'ASC')
+			->orderBy('f.created_at', \SortDirection::Descending)
+			->addOrderBy('f.id', \SortDirection::Descending)
+			->addOrderBy('sr.id', \SortDirection::Ascending)
 			->setMaxResults($limit);
 
 		$result = $qb->executeQuery();

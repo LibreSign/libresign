@@ -219,7 +219,7 @@ class SignRequestMapper extends CachedQBMapper {
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC');
+			->orderBy('id', \SortDirection::Ascending);
 		// SQLite serializes writers and does not support SELECT FOR UPDATE.
 		if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
 			$qb->forUpdate();
@@ -418,7 +418,7 @@ class SignRequestMapper extends CachedQBMapper {
 				FileStatus::ABLE_TO_SIGN->value,
 				FileStatus::PARTIAL_SIGNED->value
 			], IQueryBuilder::PARAM_INT_ARRAY)))
-			->orderBy('sr.id', 'ASC');
+			->orderBy('sr.id', \SortDirection::Ascending);
 
 		$result = $qb->executeQuery();
 		try {
@@ -462,7 +462,7 @@ class SignRequestMapper extends CachedQBMapper {
 					$qb->expr()->in('f.parent_file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT_ARRAY))
 				)
 			)
-			->orderBy('sr.id', 'ASC');
+			->orderBy('sr.id', \SortDirection::Ascending);
 
 		/** @var SignRequest[] $signers */
 		$signers = $this->findEntities($qb);
@@ -690,8 +690,8 @@ class SignRequestMapper extends CachedQBMapper {
 			->where(
 				$qb->expr()->in('im.sign_request_id', $qb->createParameter('signRequestIds'))
 			)
-			->orderBy('im.mandatory', 'DESC')
-			->addOrderBy('im.identified_at_date', 'ASC');
+			->orderBy('im.mandatory', \SortDirection::Descending)
+			->addOrderBy('im.identified_at_date', \SortDirection::Ascending);
 
 		$return = [];
 		foreach (array_chunk($signRequestIds, 1000) as $signRequestIdsChunk) {
