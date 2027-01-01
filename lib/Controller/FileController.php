@@ -362,13 +362,13 @@ class FileController extends AEnvironmentAwareOCSController {
 	/**
 	 * Return the thumbnail of a LibreSign file
 	 *
-	 * @param integer $nodeId The nodeId of document
-	 * @param integer $x Width of generated file
-	 * @param integer $y Height of generated file
-	 * @param boolean $a Crop, boolean value, default false
-	 * @param boolean $forceIcon Force to generate a new thumbnail
+	 * @param int $nodeId The nodeId of document
+	 * @param int $x Width of generated file
+	 * @param int $y Height of generated file
+	 * @param bool $a Crop, boolean value, default false
+	 * @param bool $forceIcon Force to generate a new thumbnail
 	 * @param string $mode To force a given mimetype for the file
-	 * @param boolean $mimeFallback If we have no preview enabled, we can redirect to the mime icon if any
+	 * @param bool $mimeFallback If we have no preview enabled, we can redirect to the mime icon if any
 	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, list<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
 	 *
 	 * 200: OK
@@ -419,13 +419,13 @@ class FileController extends AEnvironmentAwareOCSController {
 	/**
 	 * Return the thumbnail of a LibreSign file by fileId
 	 *
-	 * @param integer $fileId The LibreSign fileId (database id)
-	 * @param integer $x Width of generated file
-	 * @param integer $y Height of generated file
-	 * @param boolean $a Crop, boolean value, default false
-	 * @param boolean $forceIcon Force to generate a new thumbnail
+	 * @param int $fileId The LibreSign fileId (database id)
+	 * @param int $x Width of generated file
+	 * @param int $y Height of generated file
+	 * @param bool $a Crop, boolean value, default false
+	 * @param bool $forceIcon Force to generate a new thumbnail
 	 * @param string $mode To force a given mimetype for the file
-	 * @param boolean $mimeFallback If we have no preview enabled, we can redirect to the mime icon if any
+	 * @param bool $mimeFallback If we have no preview enabled, we can redirect to the mime icon if any
 	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, list<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
 	 *
 	 * 200: OK
@@ -1011,8 +1011,8 @@ class FileController extends AEnvironmentAwareOCSController {
 	 *
 	 * This will delete the file and all data
 	 *
-	 * @param integer $fileId LibreSign file ID
-	 * @param boolean $deleteFile Whether to delete the physical file from Nextcloud (default: true)
+	 * @param int $fileId LibreSign file ID
+	 * @param bool $deleteFile Whether to delete the physical file from Nextcloud (default: true)
 	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: OK

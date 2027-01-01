@@ -24,7 +24,7 @@ class CrlControllerTest extends ApiTestCase {
 		$data = json_decode(file_get_contents('openapi-full.json'), true);
 		$data['servers'][] = ['url' => '/index.php/apps/libresign'];
 		$data = $this->removeBasePath($data);
-		/** @var OpenApiSchema */
+		/** @var OpenApiSchema $schema */
 		$schema = \ByJG\ApiTools\Base\Schema::getInstance($data);
 		$this->setSchema($schema);
 
@@ -39,7 +39,7 @@ class CrlControllerTest extends ApiTestCase {
 	}
 
 	private function setupCertificateEngine(): void {
-		/** @var \OCA\Libresign\Service\CaIdentifierService */
+		/** @var \OCA\Libresign\Service\CaIdentifierService $caIdentifierService */
 		$caIdentifierService = \OCP\Server::get(\OCA\Libresign\Service\CaIdentifierService::class);
 		$caIdentifierService->generateCaId('openssl');
 

@@ -29,7 +29,7 @@ class Version8000Date20230420125331 extends SimpleMigrationStep {
 	 */
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
-		/** @var ISchemaWrapper */
+		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 		$fileUser = $schema->getTable('libresign_file_user');
 		if ($fileUser->hasColumn('identify_method')) {

@@ -47,7 +47,7 @@ class NotifyController extends AEnvironmentAwareOCSController {
 	/**
 	 * Notify signers of a file
 	 *
-	 * @param integer $fileId The identifier value of LibreSign file
+	 * @param int $fileId The identifier value of LibreSign file
 	 * @param list<array{signRequestId: int}|array{email: string, uid?: string}|array{uid: string}> $signers The people to notify, each one by signRequestId, email or uid. signRequestId works for every identification method and takes precedence
 	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_BAD_GATEWAY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignDangerMessagesResponse, array{}>
 	 *
@@ -67,8 +67,8 @@ class NotifyController extends AEnvironmentAwareOCSController {
 	/**
 	 * Notify a signer of a file
 	 *
-	 * @param integer $fileId The identifier value of LibreSign file
-	 * @param integer $signRequestId The sign request id
+	 * @param int $fileId The identifier value of LibreSign file
+	 * @param int $signRequestId The sign request id
 	 * @param string|null $requestId Optional random idempotency key (32 lowercase hex characters)
 	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_BAD_GATEWAY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignDangerMessagesResponse, array{}>
 	 *
@@ -88,8 +88,8 @@ class NotifyController extends AEnvironmentAwareOCSController {
 	/**
 	 * Read the status of one manual reminder, including each channel.
 	 *
-	 * @param integer $fileId The LibreSign file ID
-	 * @param integer $signRequestId The sign request ID
+	 * @param int $fileId The LibreSign file ID
+	 * @param int $signRequestId The sign request ID
 	 * @param string $requestId The random idempotency key used in the POST request
 	 * @return DataResponse<Http::STATUS_OK, LibresignNotificationStatusResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
@@ -155,9 +155,9 @@ class NotifyController extends AEnvironmentAwareOCSController {
 	 * Dismiss a specific notification
 	 *
 	 * @param string $objectType The type of object
-	 * @param integer $objectId The identifier value of LibreSign file
+	 * @param int $objectId The identifier value of LibreSign file
 	 * @param string $subject The subject of notification
-	 * @param integer $timestamp Timestamp of notification to dismiss
+	 * @param int $timestamp Timestamp of notification to dismiss
 	 * @return DataResponse<Http::STATUS_OK, \stdClass, array{}>
 	 *
 	 * 200: OK

@@ -126,7 +126,7 @@ class FileMapper extends CachedQBMapper {
 				$qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))
 			);
 
-		/** @var File */
+		/** @var File $file */
 		$file = $this->findEntity($qb);
 		$this->cacheEntity($file);
 
@@ -153,7 +153,7 @@ class FileMapper extends CachedQBMapper {
 			)
 			->setMaxResults(1);
 
-		/** @var File */
+		/** @var File $file */
 		$file = $this->findEntity($qb);
 		$this->cacheEntity($file);
 		return $file;
@@ -175,7 +175,7 @@ class FileMapper extends CachedQBMapper {
 				$qb->expr()->eq('uuid', $qb->createNamedParameter($uuid))
 			);
 
-		/** @var File */
+		/** @var File $file */
 		$file = $this->findEntity($qb);
 		$this->cacheEntity($file);
 
@@ -217,7 +217,7 @@ class FileMapper extends CachedQBMapper {
 				$qb->expr()->eq('sr.uuid', $qb->createNamedParameter($uuid))
 			);
 
-		/** @var File */
+		/** @var File $file */
 		$file = $this->findEntity($qb);
 		$this->cacheEntity($file);
 		return $file;
@@ -242,7 +242,7 @@ class FileMapper extends CachedQBMapper {
 				)
 			);
 
-		/** @var File */
+		/** @var File $file */
 		$file = $this->findEntity($qb);
 		$this->cacheEntity($file);
 		return $file;

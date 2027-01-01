@@ -21,7 +21,7 @@ class CrlApiControllerTest extends ApiTestCase {
 	}
 
 	private function setupCertificateEngine(): void {
-		/** @var \OCA\Libresign\Service\CaIdentifierService */
+		/** @var \OCA\Libresign\Service\CaIdentifierService $caIdentifierService */
 		$caIdentifierService = \OCP\Server::get(\OCA\Libresign\Service\CaIdentifierService::class);
 		$caIdentifierService->generateCaId('openssl');
 
