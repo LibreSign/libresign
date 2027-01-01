@@ -18,7 +18,7 @@ use OCP\Migration\SimpleMigrationStep;
 class Version1000Date20210502200600 extends SimpleMigrationStep {
 	/** @var IDBConnection */
 	protected $connection;
-	private $rows = [];
+	private array $rows = [];
 
 	public function __construct(IDBConnection $connection) {
 		$this->connection = $connection;

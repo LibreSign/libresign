@@ -46,6 +46,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 
 	/** @var Client */
 	protected $client;
+	/** @var string|null */
 	protected $cfsslUri;
 	private string $binary = '';
 
@@ -442,6 +443,9 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		return $this->cfsslUri;
 	}
 
+	/**
+	 * @param string|null $uri
+	 */
 	public function setCfsslUri($uri): void {
 		if ($uri) {
 			$this->appConfig->setValueString(Application::APP_ID, 'cfssl_uri', $uri);

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 parameters:
-	level: 5
+	level: 6
 	# Entity properties are null until they are set, while their @method docblocks are not nullable
 	treatPhpDocTypesAsCertain: false
 	phpVersion:
@@ -24,3 +24,7 @@ parameters:
 		- ../../3rdparty/symfony/console
 	scanFiles:
 		- ../../lib/OC.php
+	ignoreErrors:
+		# Nearly 700 arrays without a value type, to be added step by step
+		-
+			identifier: missingType.iterableValue

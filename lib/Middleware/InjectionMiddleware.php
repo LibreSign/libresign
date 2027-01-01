@@ -465,6 +465,7 @@ class InjectionMiddleware extends Middleware {
 	/**
 	 * @param Controller $controller
 	 * @param string $methodName
+	 * @return Response<Http::STATUS_*, array<string, mixed>>
 	 * @throws \Exception
 	 */
 	#[\Override]

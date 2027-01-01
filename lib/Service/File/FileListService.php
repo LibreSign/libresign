@@ -75,8 +75,8 @@ class FileListService {
 	 */
 	public function listAssociatedFilesOfSignFlow(
 		IUser $user,
-		$page = null,
-		$length = null,
+		?int $page = null,
+		?int $length = null,
 		array $filter = [],
 		array $sort = [],
 		bool $details = false,

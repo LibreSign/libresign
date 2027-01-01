@@ -120,6 +120,9 @@ class Pkcs12Handler extends SignEngineHandler {
 		return $certificates;
 	}
 
+	/**
+	 * @param resource $resource
+	 */
 	private function processSignature(
 		$resource,
 		ExtractedSignature $signature,
@@ -190,6 +193,9 @@ class Pkcs12Handler extends SignEngineHandler {
 		return $signer;
 	}
 
+	/**
+	 * @param resource $resource
+	 */
 	private function extractDocMdpData($resource, array $result): array {
 		if (empty($result['chain'])) {
 			return $result;

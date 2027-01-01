@@ -26,6 +26,9 @@ class FileTypeMapper extends QBMapper {
 		parent::__construct($db, 'libresign_file_type');
 	}
 
+	/**
+	 * @param string $type
+	 */
 	public function getNameOfType($type): string {
 		if (!isset($this->types[$type])) {
 			$this->getTypes();
@@ -33,6 +36,9 @@ class FileTypeMapper extends QBMapper {
 		return $this->types[$type]['name'];
 	}
 
+	/**
+	 * @param string $type
+	 */
 	public function getDescriptionOfType($type): string {
 		if (!isset($this->types[$type])) {
 			$this->getTypes();

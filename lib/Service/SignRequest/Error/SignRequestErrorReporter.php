@@ -20,6 +20,9 @@ class SignRequestErrorReporter extends AbstractLogger {
 	) {
 	}
 
+	/**
+	 * @param string|\Stringable $message
+	 */
 	#[\Override]
 	public function log($level, $message, array $context = []): void {
 		$this->maybeStoreProgressError($level, $context);

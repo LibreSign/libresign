@@ -56,6 +56,8 @@ class Pkcs7Handler extends SignEngineHandler {
 
 	/**
 	 * @todo Replace this method by a real implementation that retrieves the certificate chain and not just the file's last modified time.
+	 *
+	 * @param resource $resource
 	 */
 	#[\Override]
 	public function getCertificateChain($resource): array {

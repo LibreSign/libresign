@@ -161,7 +161,7 @@ class PageController extends AEnvironmentPageAwareController {
 	/**
 	 * Incomplete page
 	 *
-	 * @return TemplateResponse|RedirectResponse
+	 * @return TemplateResponse<Http::STATUS_OK, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
 	 *
 	 * 200: OK
 	 * 303: Redirected when setup is already complete
@@ -182,7 +182,7 @@ class PageController extends AEnvironmentPageAwareController {
 	/**
 	 * Incomplete page in full screen
 	 *
-	 * @return TemplateResponse|RedirectResponse
+	 * @return TemplateResponse<Http::STATUS_OK, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
 	 *
 	 * 200: OK
 	 * 303: Redirected when setup is already complete
@@ -200,6 +200,9 @@ class PageController extends AEnvironmentPageAwareController {
 		return $this->renderIncompletePage(publicPage: true);
 	}
 
+	/**
+	 * @return TemplateResponse<Http::STATUS_OK, array{}>
+	 */
 	private function renderIncompletePage(bool $publicPage = false): TemplateResponse {
 		Util::addScript(Application::APP_ID, 'libresign-main');
 		Util::addStyle(Application::APP_ID, 'libresign-main');

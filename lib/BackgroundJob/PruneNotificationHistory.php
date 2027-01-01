@@ -38,6 +38,9 @@ final class PruneNotificationHistory extends TimedJob {
 		$this->setTimeSensitivity(IJob::TIME_INSENSITIVE);
 	}
 
+	/**
+	 * @param mixed $argument
+	 */
 	#[\Override]
 	public function run($argument): void {
 		$now = new \DateTime('now', new \DateTimeZone('UTC'));

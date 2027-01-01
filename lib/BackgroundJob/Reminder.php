@@ -27,6 +27,7 @@ class Reminder extends TimedJob {
 
 	/**
 	 * @inheritDoc
+	 * @param mixed $argument
 	 */
 	#[\Override]
 	public function run($argument): void {

@@ -545,6 +545,9 @@ class FileController extends AEnvironmentAwareOCSController {
 		}
 	}
 
+	/**
+	 * @return RedirectResponse<Http::STATUS_SEE_OTHER, array{}>|null
+	 */
 	private function getMimeFallbackResponse(string $mimeType): ?\OCP\AppFramework\Http\RedirectResponse {
 		$url = $this->mimeIconProvider->getMimeIconUrl($mimeType);
 		if ($url) {

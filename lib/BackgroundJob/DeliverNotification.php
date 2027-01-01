@@ -21,6 +21,9 @@ final class DeliverNotification extends QueuedJob {
 		parent::__construct($time);
 	}
 
+	/**
+	 * @param mixed $argument
+	 */
 	#[\Override]
 	public function run($argument): void {
 		if (!is_array($argument) || !isset($argument['id']) || (int)$argument['id'] <= 0) {

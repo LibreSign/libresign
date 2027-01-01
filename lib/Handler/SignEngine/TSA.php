@@ -38,7 +38,7 @@ class TSA {
 		$this->ensureOidsAreLoaded();
 	}
 
-	private function processContentCandidate($content, ?string &$cmsDer): array {
+	private function processContentCandidate(mixed $content, ?string &$cmsDer): array {
 		try {
 			if ($content instanceof Element && $content->value !== '') {
 				return $this->decodeWithCache($cmsDer = $content->value);
@@ -82,7 +82,7 @@ class TSA {
 		return "-----BEGIN PKCS7-----\n" . chunk_split(base64_encode($derData), 64, "\n") . "-----END PKCS7-----\n";
 	}
 
-	private function extractTimestampAuthorityName($timestampElement): array {
+	private function extractTimestampAuthorityName(mixed $timestampElement): array {
 		if (!$timestampElement instanceof Element || $timestampElement->value === '') {
 			return [];
 		}
@@ -256,7 +256,7 @@ class TSA {
 		return $tsa;
 	}
 
-	public function getSigninTime($root): ?\DateTime {
+	public function getSigninTime(mixed $root): ?\DateTime {
 		$foundSigningTimeOid = false;
 		if (is_array($root) && isset($root['type'])) {
 			$root = [$root];
@@ -464,7 +464,7 @@ class TSA {
 		return '/' . implode('/', $parts);
 	}
 
-	private function bigToString($v): ?string {
+	private function bigToString(mixed $v): ?string {
 		return match (true) {
 			$v === null => null,
 			$v instanceof BigInteger => $v->toString(),

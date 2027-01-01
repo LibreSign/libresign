@@ -280,6 +280,7 @@ class SignSetupService {
 	/**
 	 * Enumerates all files belonging to the folder. Sensible defaults are excluded.
 	 *
+	 * @return \RecursiveIteratorIterator<\RecursiveDirectoryIterator>
 	 * @throws \Exception
 	 */
 	private function getFolderIterator(string $folderToIterate): \RecursiveIteratorIterator {

@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace OCA\Libresign\Helper;
 
 trait MagicGetterSetterTrait {
-	public function __call($name, $arguments) {
-		if (!preg_match('/^(?<type>get|set)(?<property>.+)/', (string)$name, $matches)) {
+	public function __call(string $name, array $arguments): mixed {
+		if (!preg_match('/^(?<type>get|set)(?<property>.+)/', $name, $matches)) {
 			throw new \LogicException(sprintf('Cannot set non existing property %s->%s = %s.', $this::class, $name, var_export($arguments, true)));
 		}
 		$property = lcfirst($matches['property']);

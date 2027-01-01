@@ -14,6 +14,7 @@ use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\CertificatePolicyService;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Policy\PolicyService;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
@@ -36,6 +37,9 @@ class Admin implements ISettings {
 		private ExperimentalFeaturesService $experimentalFeatures,
 	) {
 	}
+	/**
+	 * @return TemplateResponse<Http::STATUS_OK, array{}>
+	 */
 	#[\Override]
 	public function getForm(): TemplateResponse {
 		Util::addScript(Application::APP_ID, 'libresign-settings');

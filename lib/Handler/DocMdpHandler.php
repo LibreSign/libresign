@@ -25,6 +25,9 @@ class DocMdpHandler {
 	) {
 	}
 
+	/**
+	 * @param resource $resource
+	 */
 	public function allowsAdditionalSignatures($resource): bool {
 		if (!is_resource($resource)) {
 			return false;
@@ -43,6 +46,9 @@ class DocMdpHandler {
 			|| (new DocMdpModificationInspector())->allows($content, $certification->signedRevisionEnd, $history->permission));
 	}
 
+	/**
+	 * @param resource $resource
+	 */
 	public function extractDocMdpData($resource): array {
 		if (!is_resource($resource)) {
 			return [];

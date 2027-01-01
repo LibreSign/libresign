@@ -34,6 +34,9 @@ final class RecoverPendingNotifications extends TimedJob {
 		$this->setTimeSensitivity(IJob::TIME_SENSITIVE);
 	}
 
+	/**
+	 * @param mixed $argument
+	 */
 	#[\Override]
 	public function run($argument): void {
 		$cursor = max(0, $this->appConfig->getValueInt(Application::APP_ID, self::CURSOR_KEY, 0));

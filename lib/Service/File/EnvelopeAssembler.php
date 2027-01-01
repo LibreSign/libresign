@@ -192,6 +192,9 @@ class EnvelopeAssembler {
 		return $fileData;
 	}
 
+	/**
+	 * @param resource $resource
+	 */
 	private function getSha256FromResource($resource): string {
 		if (!is_resource($resource)) {
 			return '';

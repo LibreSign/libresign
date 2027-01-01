@@ -36,6 +36,9 @@ class CleanupStaleSigningStatus extends TimedJob {
 		$this->setTimeSensitivity(IJob::TIME_INSENSITIVE);
 	}
 
+	/**
+	 * @param mixed $argument
+	 */
 	#[\Override]
 	public function run($argument): void {
 		$staleFiles = $this->fileMapper->findStaleSigningInProgress(

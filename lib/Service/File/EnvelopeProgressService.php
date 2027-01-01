@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\File;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\SignRequest;
 use stdClass;
 
@@ -16,6 +17,8 @@ class EnvelopeProgressService {
 	/**
 	 * $signRequestsByFileId is a map: fileId => SignRequest[]
 	 * $identifyMethodsBySignRequest is a map: signRequestId => array of identify-method wrappers
+	 *
+	 * @param File|null $envelope
 	 */
 	public function computeProgress(stdClass $fileData, $envelope, array $childrenFiles, array $signRequestsByFileId, array $identifyMethodsBySignRequest): void {
 		if (!$envelope || $envelope->getParentFileId()) {

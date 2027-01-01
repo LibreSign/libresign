@@ -32,7 +32,7 @@ class ConfigureCheckHelper implements JsonSerializable {
 	private string $resource = '';
 	private string $tip = '';
 
-	public function __call(string $name, array $arguments) {
+	public function __call(string $name, array $arguments): mixed {
 		if (!preg_match('/^set(?<status>.+)Message/', $name, $matches)) {
 			return $this->__getSet($name, $arguments);
 		}

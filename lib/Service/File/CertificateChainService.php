@@ -20,6 +20,10 @@ class CertificateChainService {
 	) {
 	}
 
+	/**
+	 * @param \OCP\Files\File $fileNode
+	 * @param FileResponseOptions $options
+	 */
 	public function getCertificateChain($fileNode, File $libreSignFile, $options): array {
 		if (!$options->isValidateFile() || !$libreSignFile->getSignedNodeId()) {
 			return [];
@@ -44,6 +48,9 @@ class CertificateChainService {
 		}
 	}
 
+	/**
+	 * @param resource $resource
+	 */
 	private function getSha256FromResource($resource): string {
 		if (!is_resource($resource)) {
 			return '';
