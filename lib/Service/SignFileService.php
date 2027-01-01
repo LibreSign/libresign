@@ -624,7 +624,7 @@ class SignFileService {
 	 * @param array<string, mixed> $args
 	 */
 	private function addCredentialsToJobArgs(array $args, SignRequestEntity $signRequest, FileEntity $file): array {
-		if (!($this->signWithoutPassword || !empty($this->password))) {
+		if (!$this->signWithoutPassword && empty($this->password)) {
 			return $args;
 		}
 
