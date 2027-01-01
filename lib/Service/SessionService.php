@@ -72,6 +72,6 @@ class SessionService {
 	}
 
 	public function isAuthenticated(): bool {
-		return $this->session->get('user_id') ? true : false;
+		return (bool)$this->session->get('user_id');
 	}
 }

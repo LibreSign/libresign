@@ -115,7 +115,7 @@ class NotifyService {
 	private function toStoredIdentifiers(array $signer): array {
 		$signRequestId = $signer['signRequestId'] ?? null;
 		if ($signRequestId !== null) {
-			if (!is_int($signRequestId) && !(is_string($signRequestId) && ctype_digit($signRequestId))) {
+			if (!is_int($signRequestId) && (!is_string($signRequestId) || !ctype_digit($signRequestId))) {
 				throw new LibresignException($this->l10n->t('Invalid signer data'));
 			}
 			return ['signRequestId' => (string)(int)$signRequestId];

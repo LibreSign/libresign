@@ -47,7 +47,7 @@ final class UnitSuiteIsolationTest extends TestCase {
 
 	public function testDetectsTheServerTestCaseThroughImportsAliasesAndInheritance(): void {
 		$found = self::classesExtending(
-			dirname(__DIR__) . '/fixtures/UnitSuiteIsolation',
+			__DIR__ . '/../fixtures/UnitSuiteIsolation',
 			self::SERVER_TEST_CASE,
 		);
 		sort($found);

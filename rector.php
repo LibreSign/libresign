@@ -31,37 +31,13 @@ return RectorConfig::configure()
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
-	->withPreparedSets(deadCode: true, privatization: true, typeDeclarations: true, phpunitCodeQuality: true)
-	// CodeQuality
-	->withRules([
-		\Rector\CodeQuality\Rector\Class_\ConvertStaticToSelfRector::class,
-		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
-		\Rector\CodeQuality\Rector\FuncCall\SingleInArrayToCompareRector::class,
-		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
-		\Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector::class,
-		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
-		\Rector\CodeQuality\Rector\If_\ConsecutiveNullCompareReturnsToNullCoalesceQueueRector::class,
-		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
-		\Rector\CodeQuality\Rector\If_\SimplifyIfReturnBoolRector::class,
-	])
+	->withPreparedSets(deadCode: true, codeQuality: true, privatization: true, typeDeclarations: true, phpunitCodeQuality: true)
 	// CodingStyle
 	->withRules([
 		\Rector\CodingStyle\Rector\ClassMethod\MakeInheritedMethodVisibilitySameAsParentRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
 		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
-	])
-	// EarlyReturn
-	->withRules([
-		\Rector\EarlyReturn\Rector\If_\RemoveAlwaysElseRector::class,
-	])
-	// Instanceof
-	->withRules([
-		\Rector\Instanceof_\Rector\Ternary\FlipNegatedTernaryInstanceofRector::class,
-	])
-	// TypeDeclaration
-	->withRules([
-		\Rector\TypeDeclaration\Rector\StmtsAwareInterface\SafeDeclareStrictTypesRector::class,
 	])
 	// PHPUnit
 	->withRules([
@@ -77,6 +53,12 @@ return RectorConfig::configure()
 	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
+		// the previous exception can carry secrets, added case by case
+		\Rector\CodeQuality\Rector\Catch_\ThrowWithPreviousExceptionRector::class,
+		// coding style choice, kept as it is
+		\Rector\CodeQuality\Rector\ClassMethod\InlineArrayReturnAssignRector::class,
+		// handled in its own pull-request
+		\Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector::class,
 		__DIR__ . '/lib/Vendor',
 		// the test covers a duplicated key on purpose
 		\Rector\DeadCode\Rector\Array_\RemoveDuplicatedArrayKeyRector::class => [
