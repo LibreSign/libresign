@@ -871,7 +871,7 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 		$rows = $qb->select('id')
 			->from('libresign_notification_delivery')
 			->where($qb->expr()->eq('event_type', $qb->createNamedParameter(IdDocEvent::Submitted->value)))
-			->orderBy('id', 'ASC')
+			->orderBy('id', \SortDirection::Ascending)
 			->executeQuery()
 			->fetchAllAssociative();
 		return array_map(

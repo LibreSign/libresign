@@ -49,7 +49,7 @@ class IdDocSubmissionThrottle {
 			->where($qb->expr()->eq('d.event_type', $qb->createNamedParameter(IdDocEvent::Submitted->value)))
 			->andWhere($qb->expr()->eq('d.state', $qb->createNamedParameter(NotificationDeliveryState::ACCEPTED->value)))
 			->andWhere($qb->expr()->gt('d.updated_at', $qb->createNamedParameter($cutoff, IQueryBuilder::PARAM_DATETIME_MUTABLE)))
-			->orderBy('d.updated_at', 'DESC')->addOrderBy('d.id', 'DESC')->setMaxResults(1);
+			->orderBy('d.updated_at', \SortDirection::Descending)->addOrderBy('d.id', \SortDirection::Descending)->setMaxResults(1);
 		$this->scopeDeliveryQuery($qb, $accountUid, $signRequestId);
 		$row = $this->fetchFirstRow($qb);
 		if ($row === null || !is_string($row['updated_at'] ?? null) || $row['updated_at'] === '') {
