@@ -194,7 +194,7 @@ class FileMapper extends CachedQBMapper {
 			->where($qb->expr()->eq('f.uuid', $qb->createNamedParameter($uuid)));
 
 		$result = $qb->executeQuery();
-		$row = $result->fetch();
+		$row = $result->fetchAssociative();
 		$result->closeCursor();
 
 		if (!$row) {
@@ -304,7 +304,7 @@ class FileMapper extends CachedQBMapper {
 			->from($this->getTableName(), 'f')
 			->where($qb->expr()->eq('f.user_id', $qb->createNamedParameter($userId)));
 		$cursor = $qb->executeQuery();
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			$row['metadata'] = json_decode((string)$row['metadata'], true);
 			$row['metadata']['deleted_account'] = [
 				'account' => $userId,
@@ -383,7 +383,7 @@ class FileMapper extends CachedQBMapper {
 			);
 
 		$cursor = $qb->executeQuery();
-		$row = $cursor->fetch();
+		$row = $cursor->fetchAssociative();
 		$cursor->closeCursor();
 
 		return $row ? (int)$row['count'] : 0;

@@ -92,7 +92,7 @@ trait SignRequestFixtures {
 			->where($select->expr()->eq('appid', $select->createNamedParameter(Application::APP_ID)))
 			->andWhere($select->expr()->eq('configkey', $select->createNamedParameter($key)));
 		$result = $select->executeQuery();
-		$row = $result->fetch();
+		$row = $result->fetchAssociative();
 		$result->closeCursor();
 		if (!is_array($row)) {
 			return null;

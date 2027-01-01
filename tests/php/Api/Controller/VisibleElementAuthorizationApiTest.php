@@ -212,7 +212,7 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 				->where($qb->expr()->eq('id', $qb->createNamedParameter($elementId)));
 			$result = $qb->executeQuery();
 			try {
-				return (bool)$result->fetch();
+				return (bool)$result->fetchAssociative();
 			} finally {
 				$result->closeCursor();
 			}
@@ -330,7 +330,7 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 			->from('libresign_file_element')
 			->orderBy('id', \SortDirection::Ascending);
 		$result = $qb->executeQuery();
-		$rows = $result->fetchAll();
+		$rows = $result->fetchAllAssociative();
 		$result->closeCursor();
 		return array_column($rows, null, 'id');
 	}

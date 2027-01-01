@@ -62,7 +62,7 @@ class PendingSignatureFinder {
 
 		$result = $qb->executeQuery();
 		$pending = [];
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$uuid = (string)$row['sign_request_uuid'];
 			unset($row['sign_request_uuid']);
 			$pending[] = new PendingSignature(File::fromRow($row), $uuid);
@@ -109,7 +109,7 @@ class PendingSignatureFinder {
 			->where($qb->expr()->eq('identifier_key', $qb->createNamedParameter(IdentifyMethodService::IDENTIFY_ACCOUNT)))
 			->andWhere($qb->expr()->in($qb->func()->lower('identifier_value'), $qb->createNamedParameter(array_map(mb_strtolower(...), $emails), IQueryBuilder::PARAM_STR_ARRAY)))
 			->executeQuery();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$spelling = (string)$row['identifier_value'];
 			if ($this->accountResolver->resolve($spelling, $user)?->getUID() === $user->getUID()) {
 				$identifiers[] = $spelling;

@@ -126,7 +126,7 @@ class Version17001Date20260210000000 extends SimpleMigrationStep {
 			->andWhere($query->expr()->in('configkey', $query->createNamedParameter($oldKeys, IQueryBuilder::PARAM_STR_ARRAY)));
 
 		$result = $query->executeQuery();
-		$userIds = $result->fetchAll(\PDO::FETCH_COLUMN);
+		$userIds = $result->fetchFirstColumn();
 
 		if (empty($userIds)) {
 			return;

@@ -52,6 +52,6 @@ class PagerFantaQueryAdapter implements AdapterInterface {
 		return $qb->setMaxResults($length)
 			->setFirstResult($offset)
 			->executeQuery()
-			->fetchAll();
+			->fetchAllAssociative();
 	}
 }

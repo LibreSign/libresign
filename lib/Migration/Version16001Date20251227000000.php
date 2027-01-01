@@ -48,7 +48,7 @@ class Version16001Date20251227000000 extends SimpleMigrationStep {
 		$cursor = $qb->executeQuery();
 		$filesToUpdate = [];
 
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			$metadata = json_decode((string)$row['metadata'], true);
 
 			// Only process files that have an extension in metadata

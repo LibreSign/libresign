@@ -116,7 +116,7 @@ class Version8000Date20231102215331 extends SimpleMigrationStep {
 			->leftJoin('fu', 'libresign_sign_request', 'sr', 'fu.id = sr.id')
 			->where('sr.id IS NULL');
 		$cursor = $qbFetch->executeQuery();
-		while ($row = $cursor->fetch()) {
+		while ($row = $cursor->fetchAssociative()) {
 			$qbRestore->insert('libresign_sign_request')
 				->values([
 					'id' => $qbRestore->createNamedParameter($row['id'], IQueryBuilder::PARAM_INT),

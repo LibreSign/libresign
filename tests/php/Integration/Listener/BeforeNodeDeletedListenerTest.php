@@ -226,7 +226,7 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 			->from('libresign_file')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
 			->executeQuery()
-			->fetch();
+			->fetchAssociative();
 		$this->assertIsArray($file, 'The LibreSign file must still exist');
 		$file['status'] = (int)$file['status'];
 
@@ -235,7 +235,7 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 			->from('libresign_sign_request')
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
 			->executeQuery()
-			->fetchAll();
+			->fetchAllAssociative();
 
 		$signRequestIds = array_column($file['sign_requests'], 'id');
 		$qb = $this->db->getQueryBuilder();
@@ -244,7 +244,7 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 			->where($qb->expr()->in('sign_request_id', $qb->createNamedParameter($signRequestIds, IQueryBuilder::PARAM_INT_ARRAY)))
 			->orderBy('id')
 			->executeQuery()
-			->fetchAll();
+			->fetchAllAssociative();
 
 		return $file;
 	}

@@ -356,7 +356,7 @@ class SignRequestMapper extends CachedQBMapper {
 		$identities = [];
 		$result = $qb->executeQuery();
 		try {
-			while ($method = $result->fetch()) {
+			while ($method = $result->fetchAssociative()) {
 				$id = (int)$method['sign_request_id'];
 				$factor = $method['identifier_key'] . chr(0) . $method['identifier_value'];
 				$identities[$id][$factor] = true;
@@ -422,7 +422,7 @@ class SignRequestMapper extends CachedQBMapper {
 
 		$result = $qb->executeQuery();
 		try {
-			while ($row = $result->fetch()) {
+			while ($row = $result->fetchAssociative()) {
 				/** @var array<string, mixed> $row */
 				$signRequest = new SignRequest();
 				$identifyMethod = new IdentifyMethod();
@@ -632,7 +632,7 @@ class SignRequestMapper extends CachedQBMapper {
 		$result = $qb->executeQuery();
 		$files = [];
 
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			try {
 				$file = File::fromRow($row);
 
@@ -668,7 +668,7 @@ class SignRequestMapper extends CachedQBMapper {
 		foreach (array_chunk($signRequestIds, 1000) as $signRequestIdsChunk) {
 			$qb->setParameter('signRequestIds', $signRequestIdsChunk, IQueryBuilder::PARAM_INT_ARRAY);
 			$cursor = $qb->executeQuery();
-			while ($row = $cursor->fetch()) {
+			while ($row = $cursor->fetchAssociative()) {
 				$return[$row['sign_request_id']][] = (new FileElement())->fromRow($row);
 			}
 		}
@@ -697,7 +697,7 @@ class SignRequestMapper extends CachedQBMapper {
 		foreach (array_chunk($signRequestIds, 1000) as $signRequestIdsChunk) {
 			$qb->setParameter('signRequestIds', $signRequestIdsChunk, IQueryBuilder::PARAM_INT_ARRAY);
 			$cursor = $qb->executeQuery();
-			while ($row = $cursor->fetch()) {
+			while ($row = $cursor->fetchAssociative()) {
 				$identifyMethod = new IdentifyMethod();
 				$return[$row['sign_request_id']][$row['identifier_key']] = $identifyMethod->fromRow($row);
 			}
@@ -711,7 +711,7 @@ class SignRequestMapper extends CachedQBMapper {
 			filter: $filter,
 		);
 		$cursor = $qb->executeQuery();
-		$row = $cursor->fetch();
+		$row = $cursor->fetchAssociative();
 		if (!$row) {
 			throw new DoesNotExistException('LibreSign file not found');
 		}

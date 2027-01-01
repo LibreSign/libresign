@@ -89,7 +89,7 @@ class Version12000Date20250127160457 extends SimpleMigrationStep {
 			$result = $qbSelect->executeQuery();
 			$migratedCount = 0;
 
-			while ($row = $result->fetch()) {
+			while ($row = $result->fetchAssociative()) {
 				$qbInsert = $this->db->getQueryBuilder();
 				$qbInsert->insert('libresign_id_docs')
 					->values([
@@ -119,7 +119,7 @@ class Version12000Date20250127160457 extends SimpleMigrationStep {
 			->orderBy('user_id');
 
 		$result = $qb->executeQuery();
-		$row = $result->fetch();
+		$row = $result->fetchAssociative();
 		if (!$row) {
 			$result->closeCursor();
 			return;
@@ -132,7 +132,7 @@ class Version12000Date20250127160457 extends SimpleMigrationStep {
 		fputcsv($fp, array_keys($row));
 		fputcsv($fp, $row);
 
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			fputcsv($fp, $row);
 		}
 
