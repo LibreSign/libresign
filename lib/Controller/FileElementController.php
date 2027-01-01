@@ -49,9 +49,9 @@ class FileElementController extends AEnvironmentAwareOCSController {
 	 * Create visible element of a specific file
 	 *
 	 * @param string $uuid UUID of sign request. The signer UUID is what the person receives via email when asked to sign. This is not the file UUID.
-	 * @param integer $signRequestId Id of sign request
-	 * @param integer|null $elementId ID of visible element. Each element has an ID that is returned on validation endpoints.
-	 * @param integer|null $fileId LibreSign file ID that owns the visible element
+	 * @param int $signRequestId Id of sign request
+	 * @param int|null $elementId ID of visible element. Each element has an ID that is returned on validation endpoints.
+	 * @param int|null $fileId LibreSign file ID that owns the visible element
 	 * @param string $type The type of element to create, sginature, sinitial, date, datetime, text
 	 * @param array{} $metadata Metadata of visible elements to associate with the document
 	 * @param LibresignCoordinate $coordinates Coortinates of a visible element on PDF
@@ -106,9 +106,9 @@ class FileElementController extends AEnvironmentAwareOCSController {
 	 * Update visible element of a specific file
 	 *
 	 * @param string $uuid UUID of sign request. The signer UUID is what the person receives via email when asked to sign. This is not the file UUID.
-	 * @param integer $signRequestId Id of sign request
-	 * @param integer|null $elementId ID of visible element. Each element has an ID that is returned on validation endpoints.
-	 * @param integer|null $fileId LibreSign file ID that owns the visible element
+	 * @param int $signRequestId Id of sign request
+	 * @param int|null $elementId ID of visible element. Each element has an ID that is returned on validation endpoints.
+	 * @param int|null $fileId LibreSign file ID that owns the visible element
 	 * @param string $type The type of element to create, sginature, sinitial, date, datetime, text
 	 * @param array{} $metadata Metadata of visible elements to associate with the document
 	 * @param LibresignCoordinate $coordinates Coortinates of a visible element on PDF
@@ -131,7 +131,7 @@ class FileElementController extends AEnvironmentAwareOCSController {
 	 * Delete visible element of a specific file
 	 *
 	 * @param string $uuid UUID of sign request. The signer UUID is what the person receives via email when asked to sign. This is not the file UUID.
-	 * @param integer $elementId ID of visible element. Each element has an ID that is returned on validation endpoints.
+	 * @param int $elementId ID of visible element. Each element has an ID that is returned on validation endpoints.
 	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignErrorsResponse, array{}>
 	 *
 	 * 200: OK

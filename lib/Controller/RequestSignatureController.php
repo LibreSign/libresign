@@ -65,7 +65,7 @@ class RequestSignatureController extends AEnvironmentAwareOCSController {
 	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored
 	 * @param LibresignNewFile $file File object. Supports nodeId (a non-negative integer or its canonical decimal string, as Nextcloud node ids can exceed a JavaScript number), url, base64 or path.
 	 * @param list<LibresignNewFile> $files Multiple files to create an envelope (optional, use either file or files). Each file supports nodeId, url, base64 or path.
-	 * @param integer|null $status Numeric code of status * 0 - no signers * 1 - signed * 2 - pending
+	 * @param int|null $status Numeric code of status * 0 - no signers * 1 - signed * 2 - pending
 	 * @param LibresignRequestPolicy|null $policy Structured policy payload with request-level overrides and active context.
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
@@ -133,7 +133,7 @@ class RequestSignatureController extends AEnvironmentAwareOCSController {
 	 * @param string|null $uuid UUID of sign request. The signer UUID is what the person receives via email when asked to sign. This is not the file UUID.
 	 * @param list<LibresignVisibleElement>|null $visibleElements Visible elements on document
 	 * @param LibresignNewFile|null $file File object. Supports nodeId (a non-negative integer or its canonical decimal string), url, base64 or path when creating a new request.
-	 * @param integer|null $status Numeric code of status * 0 - no signers * 1 - signed * 2 - pending
+	 * @param int|null $status Numeric code of status * 0 - no signers * 1 - signed * 2 - pending
 	 * @param LibresignRequestPolicy|null $policy Structured policy payload with request-level overrides and active context.
 	 * @param string|null $name The name of file to sign
 	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored
@@ -210,8 +210,8 @@ class RequestSignatureController extends AEnvironmentAwareOCSController {
 	 *
 	 * You can only request exclusion as any sign
 	 *
-	 * @param integer $fileId LibreSign file ID
-	 * @param integer $signRequestId The sign request id
+	 * @param int $fileId LibreSign file ID
+	 * @param int $signRequestId The sign request id
 	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
@@ -254,7 +254,7 @@ class RequestSignatureController extends AEnvironmentAwareOCSController {
 	 *
 	 * You can only request exclusion as any sign
 	 *
-	 * @param integer $fileId LibreSign file ID
+	 * @param int $fileId LibreSign file ID
 	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: OK

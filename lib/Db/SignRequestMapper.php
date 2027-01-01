@@ -68,7 +68,7 @@ class SignRequestMapper extends CachedQBMapper {
 	}
 
 	/**
-	 * @return boolean true when is the first notification
+	 * @return bool true when is the first notification
 	 */
 	public function incrementNotificationCounter(SignRequest $signRequest, string $method): bool {
 		return $this->atomic(function () use ($signRequest, $method): bool {
