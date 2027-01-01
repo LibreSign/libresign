@@ -63,7 +63,7 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		array $expectedData,
 	): void {
 		$user = $authenticated ? $this->createMock(IUser::class) : null;
-		if ($user !== null) {
+		if ($user instanceof IUser) {
 			$user->method('getUID')->willReturn('reviewer-1');
 		}
 		$session = $this->createMock(IUserSession::class);

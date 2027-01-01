@@ -199,10 +199,11 @@ class AccountService {
 	}
 
 	public function getSettings(?IUser $user = null): array {
-		$return['canRequestSign'] = $this->canRequestSign($user);
-		$return['hasSignatureFile'] = $this->hasSignatureFile($user);
-		$return['phoneNumber'] = $this->getPhoneNumber($user);
-		return $return;
+		return [
+			'canRequestSign' => $this->canRequestSign($user),
+			'hasSignatureFile' => $this->hasSignatureFile($user),
+			'phoneNumber' => $this->getPhoneNumber($user),
+		];
 	}
 
 	public function addFilesToAccount(array $files, IUser $user): void {
