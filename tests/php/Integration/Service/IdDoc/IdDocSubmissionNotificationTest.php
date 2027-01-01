@@ -81,6 +81,8 @@ use OCP\Security\ICrypto;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -88,6 +90,9 @@ use Psr\Log\LoggerInterface;
  * over real SQLite persistence in both synchronous and asynchronous delivery modes.
  */
 #[Group('DB')]
+// Resolves services that would stay bound to this test's app config in later tests.
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 	private IDBConnection $db;
 	private FileMapper $files;
