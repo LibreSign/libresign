@@ -24,6 +24,9 @@ return RectorConfig::configure()
 		__DIR__ . '/vendor-bin/phpunit/vendor/autoload.php',
 	])
 	->withPhpSets(php83: true)
+	->withRules([
+		\Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector::class,
+	])
 	->withAttributesSets(phpunit: true)
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,

@@ -32,6 +32,8 @@ final class ApprovalGroupsPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: ApprovalGroupsPolicyValue::encode(ApprovalGroupsPolicyValue::DEFAULT_GROUPS),
 				allowedValues: static fn (PolicyContext $context): array => [],
+				supportsRequestOverride: false,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static fn (mixed $rawValue): mixed => ApprovalGroupsPolicyValue::encode($rawValue),
 				validator: static function (mixed $value): void {
 					if (!is_string($value)) {
@@ -45,8 +47,6 @@ final class ApprovalGroupsPolicy implements IPolicyDefinitionProvider {
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				supportsUserPreference: false,
-				supportsRequestOverride: false,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				supportedScopes: [PolicySpec::SCOPE_SYSTEM],
 				backendOnly: true,
 			),

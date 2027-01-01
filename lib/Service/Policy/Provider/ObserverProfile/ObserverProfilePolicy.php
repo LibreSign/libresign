@@ -44,20 +44,15 @@ final class ObserverProfilePolicy implements IPolicyDefinitionProvider {
 					false,
 					true,
 				],
-				normalizer: ObserverProfilePolicyValue::normalize(...),
-				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				supportsRequestOverride: true,
 				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+				normalizer: ObserverProfilePolicyValue::normalize(...),
+				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				resolvedStateMeta: fn (PolicyContext $context): array => [
 					'validationUrlIsPrivate' => $this->siblingPolicyEffectiveBoolReader->getEffectiveBool(
 						ValidationAccessPolicy::KEY,
 						$context,
 					),
-				],
-				supportedScopes: [
-					PolicySpec::SCOPE_SYSTEM,
-					PolicySpec::SCOPE_GROUP,
-					PolicySpec::SCOPE_USER,
 				],
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
@@ -110,6 +105,11 @@ final class ObserverProfilePolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
+				supportedScopes: [
+					PolicySpec::SCOPE_SYSTEM,
+					PolicySpec::SCOPE_GROUP,
+					PolicySpec::SCOPE_USER,
+				],
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

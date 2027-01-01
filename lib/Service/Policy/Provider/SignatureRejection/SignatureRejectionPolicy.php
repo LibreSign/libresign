@@ -136,21 +136,11 @@ final class SignatureRejectionPolicy implements IPolicyDefinitionProvider {
 			key: $key,
 			defaultSystemValue: $defaultValue,
 			allowedValues: $allowedValues,
+			supportsRequestOverride: true,
+			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 			normalizer: $normalizer,
 			appConfigKey: $key,
 			resolutionMode: PolicySpec::RESOLUTION_MODE_VALUE_CHOICE,
-			retainDefaultInGroupChoices: true,
-			supportsRequestOverride: true,
-			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
-			// The user scope is what lets a requester decide, per signature request,
-			// how rejection behaves on their document. It is never read from the
-			// signer: the effective value always comes from the snapshot frozen on
-			// the document in the context of whoever requested the signature.
-			supportedScopes: [
-				PolicySpec::SCOPE_SYSTEM,
-				PolicySpec::SCOPE_GROUP,
-				PolicySpec::SCOPE_USER,
-			],
 			groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 				$actorRole = $context->getActorRole();
 
@@ -192,6 +182,15 @@ final class SignatureRejectionPolicy implements IPolicyDefinitionProvider {
 			},
 			supportsGroupAdminDelegation: true,
 			delegatedValueValidator: $delegatedValueValidator,
+			// The user scope is what lets a requester decide, per signature request,
+			// how rejection behaves on their document. It is never read from the
+			// signer: the effective value always comes from the snapshot frozen on
+			// the document in the context of whoever requested the signature.
+			supportedScopes: [
+				PolicySpec::SCOPE_SYSTEM,
+				PolicySpec::SCOPE_GROUP,
+				PolicySpec::SCOPE_USER,
+			],
 			// Dependent settings are edited as part of the rejection policy, never
 			// as a rule of their own, so the workbench shows them under the setting
 			// they belong to.
@@ -199,6 +198,7 @@ final class SignatureRejectionPolicy implements IPolicyDefinitionProvider {
 			parentPolicyKey: $parentPolicyKey,
 			compositeChildren: $compositeChildren,
 			compositeValidator: $compositeValidator,
+			retainDefaultInGroupChoices: true,
 		);
 	}
 

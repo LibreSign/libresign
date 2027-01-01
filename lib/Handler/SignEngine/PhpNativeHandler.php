@@ -82,8 +82,8 @@ class PhpNativeHandler extends Pkcs12Handler {
 				new SigningOptionsDto(
 					metadata: $metadata,
 					timestamp: $timestamp,
-					certificationLevel: $certificationLevel,
 					useDefaultAppearance: false,
+					certificationLevel: $certificationLevel,
 					hashAlgorithm: $hashAlgorithm,
 				),
 			));

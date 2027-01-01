@@ -37,15 +37,10 @@ final class ConfettiPolicy implements IPolicyDefinitionProvider {
 					false,
 					true,
 				],
-				normalizer: static fn (mixed $rawValue): bool => filter_var($rawValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false,
-				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				supportsRequestOverride: true,
 				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
-				supportedScopes: [
-					PolicySpec::SCOPE_SYSTEM,
-					PolicySpec::SCOPE_GROUP,
-					PolicySpec::SCOPE_USER,
-				],
+				normalizer: static fn (mixed $rawValue): bool => filter_var($rawValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false,
+				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 
@@ -97,6 +92,11 @@ final class ConfettiPolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
+				supportedScopes: [
+					PolicySpec::SCOPE_SYSTEM,
+					PolicySpec::SCOPE_GROUP,
+					PolicySpec::SCOPE_USER,
+				],
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

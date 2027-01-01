@@ -41,6 +41,8 @@ final class FooterPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: $defaultSystemValue,
 				allowedValues: static fn (): array => [],
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 				normalizer: static fn (mixed $rawValue): mixed => FooterPolicyValue::encode(FooterPolicyValue::normalize($rawValue)),
 				validator: static function (mixed $value, PolicyContext $context): void {
 					if (!is_string($value) || trim($value) === '') {
@@ -60,19 +62,10 @@ final class FooterPolicy implements IPolicyDefinitionProvider {
 						}
 					}
 				},
-				persistenceValidator: static function (mixed $value, PolicyContext $context): void {
-					$footerPolicy = FooterPolicyValue::normalize($value);
-					if (!self::canManageTechnicalFooterSettings($context) && $footerPolicy['validationSite'] !== '') {
-						throw new \InvalidArgumentException('Validation URL override is not allowed for this actor');
-					}
-					// Allow a legacy template to be disabled or replaced without executing it.
-					if ($footerPolicy['enabled'] && $footerPolicy['customizeFooterTemplate'] && $footerPolicy['footerTemplate'] !== '') {
-						SandboxedTemplateRenderer::validate($footerPolicy['footerTemplate']);
-					}
-				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+				resolvedStateMeta: static fn (PolicyContext $_context): array => [
+					'defaultSystemValue' => $resolvedStateDefault,
+				],
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {
@@ -111,9 +104,16 @@ final class FooterPolicy implements IPolicyDefinitionProvider {
 					return $existingPolicy->isCreatedBySystemAdmin();
 				},
 				supportsGroupAdminDelegation: true,
-				resolvedStateMeta: static fn (PolicyContext $_context): array => [
-					'defaultSystemValue' => $resolvedStateDefault,
-				],
+				persistenceValidator: static function (mixed $value, PolicyContext $context): void {
+					$footerPolicy = FooterPolicyValue::normalize($value);
+					if (!self::canManageTechnicalFooterSettings($context) && $footerPolicy['validationSite'] !== '') {
+						throw new \InvalidArgumentException('Validation URL override is not allowed for this actor');
+					}
+					// Allow a legacy template to be disabled or replaced without executing it.
+					if ($footerPolicy['enabled'] && $footerPolicy['customizeFooterTemplate'] && $footerPolicy['footerTemplate'] !== '') {
+						SandboxedTemplateRenderer::validate($footerPolicy['footerTemplate']);
+					}
+				},
 			),
 			default => throw new \InvalidArgumentException('Unknown policy key: ' . PolicyKeyNormalizer::normalize($policyKey)),
 		};

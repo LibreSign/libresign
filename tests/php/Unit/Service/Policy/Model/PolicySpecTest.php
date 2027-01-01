@@ -72,9 +72,9 @@ final class PolicySpecTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			appConfigKey: 'configured.signature_flow',
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			appConfigKey: 'configured.signature_flow',
 		);
 
 		$this->assertSame('configured.signature_flow', $spec->getAppConfigKey());
@@ -86,9 +86,9 @@ final class PolicySpecTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			resolutionMode: PolicySpec::RESOLUTION_MODE_VALUE_CHOICE,
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			resolutionMode: PolicySpec::RESOLUTION_MODE_VALUE_CHOICE,
 		);
 
 		$this->assertSame(PolicySpec::RESOLUTION_MODE_VALUE_CHOICE, $spec->resolutionMode());
@@ -148,10 +148,10 @@ final class PolicySpecTest extends TestCase {
 			allowedValues: [],
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			backendOnly: true,
 			helper: true,
 			parentPolicyKey: 'signing_mode',
 			compositeChildren: ['child_a', 'child_b'],
-			backendOnly: true,
 		);
 
 		$this->assertTrue($spec->isBackendOnly());
@@ -165,9 +165,9 @@ final class PolicySpecTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none', 'parallel', 'ordered_numeric'],
-			normalizer: static fn (mixed $value): mixed => $value === 2 ? 'ordered_numeric' : $value,
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
+			normalizer: static fn (mixed $value): mixed => $value === 2 ? 'ordered_numeric' : $value,
 		);
 
 		$this->assertSame('ordered_numeric', $spec->normalizeValue(2));
@@ -261,13 +261,13 @@ final class PolicySpecTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: ['none'],
+			supportsRequestOverride: true,
+			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 			validator: static function (mixed $value, PolicyContext $context) use (&$validatorCalled): void {
 				$validatorCalled = true;
 				self::assertSame('not-in-allowed-values', $value);
 				self::assertSame('john', $context->getUserId());
 			},
-			supportsRequestOverride: true,
-			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 		);
 
 		$spec->validateValue('not-in-allowed-values', PolicyContext::fromUserId('john'));
@@ -280,11 +280,11 @@ final class PolicySpecTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: [],
+			supportsRequestOverride: true,
+			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 			validator: static function (mixed $value, PolicyContext $context): never {
 				throw new \DomainException('custom validation failed');
 			},
-			supportsRequestOverride: true,
-			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 		);
 
 		$this->expectException(\DomainException::class);
@@ -321,7 +321,7 @@ final class PolicySpecTest extends TestCase {
 	public static function provideSupportFlagsDisabled(): array {
 		return [
 			'user preference' => [
-				new PolicySpec(key: 'x', defaultSystemValue: 'none', allowedValues: [], supportsUserPreference: false, supportsRequestOverride: true, requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME),
+				new PolicySpec(key: 'x', defaultSystemValue: 'none', allowedValues: [], supportsRequestOverride: true, requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME, supportsUserPreference: false),
 				'supportsUserPreference',
 			],
 			'group admin delegation' => [

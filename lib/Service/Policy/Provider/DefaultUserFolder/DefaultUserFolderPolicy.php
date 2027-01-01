@@ -35,13 +35,13 @@ final class DefaultUserFolderPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: self::DEFAULT_FOLDER,
 				allowedValues: [],
+				supportsRequestOverride: true,
+				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				normalizer: static function (mixed $rawValue): string {
 					$candidate = trim((string)$rawValue);
 					return $candidate !== '' ? $candidate : self::DEFAULT_FOLDER;
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
-				supportsRequestOverride: true,
-				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {

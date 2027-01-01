@@ -369,9 +369,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 			$commonName = $certificateData['subject']['CN'] ?? throw new \RuntimeException('Certificate must have a Common Name (CN) in subject field');
 		}
 		$content = $this->signatureTextService->signerNameImage(
+			text: $commonName,
 			width: $width,
 			height: $height,
-			text: $commonName,
 			fontSize: $fontSize,
 			scale: $scaleFactor,
 		);
