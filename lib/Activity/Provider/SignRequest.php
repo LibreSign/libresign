@@ -90,5 +90,7 @@ class SignRequest implements IProvider {
 			// TRANSLATORS Activity message shown when an existing signature request was updated. {from} is the requester name and {file} is the document filename.
 			return $l->t('{from} updated the signature request for {file}');
 		}
+
+		return null;
 	}
 }
