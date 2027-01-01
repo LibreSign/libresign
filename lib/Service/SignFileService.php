@@ -40,7 +40,6 @@ use OCA\Libresign\Handler\SignEngine\IPkcs12SignEngineHandler;
 use OCA\Libresign\Handler\SignEngine\ISignEngineHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
-use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Envelope\EnvelopeStatusDeterminer;
 use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
@@ -1224,7 +1223,7 @@ class SignFileService {
 		return $this->signingWorkflowStatusResolver->resolve($libreSignFile, $this->getSigners())?->value;
 	}
 
-	private function getOrGeneratePfxContent(SignEngineHandler $engine): string {
+	private function getOrGeneratePfxContent(IPkcs12SignEngineHandler $engine): string {
 		$result = $this->pfxProvider->getOrGeneratePfx(
 			$engine,
 			$this->signWithoutPassword,
@@ -1320,7 +1319,7 @@ class SignFileService {
 	private function configureEngine(): void {
 		$engine = $this->getPkcs12Engine();
 		$engine->setInputFile($this->getFileToSign());
-		$engine->setCertificate($this->getOrGeneratePfxContent($this->engine));
+		$engine->setCertificate($this->getOrGeneratePfxContent($engine));
 		$engine->setPassword($this->password);
 
 		if ($engine::class === Pkcs12Handler::class) {

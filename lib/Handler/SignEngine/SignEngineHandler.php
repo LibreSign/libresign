@@ -154,6 +154,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 		return (bool)preg_match('/\/ByteRange\s*\[|\/Type\s*\/Sig\b|\/DocMDP\b|\/Perms\b/', $pdfContent);
 	}
 
+	#[\Override]
 	public function setLeafExpiryOverrideInDays(?int $days): self {
 		$this->getCertificateEngine()->setLeafExpiryOverrideInDays($days);
 		return $this;
@@ -164,6 +165,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 	 * @param string $signPassword Password of signature
 	 * @param string $friendlyName Friendly name
 	 */
+	#[\Override]
 	public function generateCertificate(array $user, string $signPassword, string $friendlyName): string {
 		try {
 			$content = $this->getCertificateEngine()
@@ -229,6 +231,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 	/**
 	 * Get content of pfx file
 	 */
+	#[\Override]
 	public function getPfxOfCurrentSigner(string $uid): string {
 		$previousUserId = $this->folderService->getUserId();
 		$this->folderService->setUserId($uid);
