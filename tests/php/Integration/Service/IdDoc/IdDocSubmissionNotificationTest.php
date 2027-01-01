@@ -29,6 +29,7 @@ use OCA\Libresign\Enum\IdentifyMethodRequirement;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Notification\Notifier;
+use OCA\Libresign\Service\ActivitySettingsStore;
 use OCA\Libresign\Service\IdDoc\IdDocApprovalNotifier;
 use OCA\Libresign\Service\IdDoc\IdDocApproverRecipientResolver;
 use OCA\Libresign\Service\IdDoc\IdDocEventDispatcher;
@@ -52,6 +53,7 @@ use OCA\Libresign\Service\Notification\NotificationModuleCatalog;
 use OCA\Libresign\Service\Notification\NotificationSubmissionService;
 use OCA\Libresign\Service\Notification\NotificationTransportRegistry;
 use OCA\Libresign\Service\NotificationDeliveryService;
+use OCA\Libresign\Service\NotificationPreferenceResolver;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ApprovalGroups\ApprovalGroupsPolicy;
 use OCA\Libresign\Service\Policy\Provider\IdentificationDocuments\IdentificationDocumentsPolicy;
@@ -62,8 +64,10 @@ use OCA\Libresign\Service\Policy\Runtime\PolicyRegistry;
 use OCA\Libresign\Service\Policy\Runtime\PolicySource;
 use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCA\Libresign\Tests\Integration\TestCase as IntegrationTestCase;
+use OCP\Activity\IManager as IActivityManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
+use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\Event;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -262,6 +266,45 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 		foreach ($this->findSubmissionDeliveries() as $delivery) {
 			$this->assertSame(NotificationDeliveryState::ACCEPTED->value, $delivery->getState());
 		}
+	}
+
+	/**
+	 * @return array<string, array{string, list<string>, list<string>}>
+	 */
+	public static function approverPreferences(): array {
+		return [
+			'email turned off' => ['email', ['approver2@example.test'], ['approver-one', 'approver-two']],
+			'in-app notice turned off' => ['notification', ['approver1@example.test', 'approver2@example.test'], ['approver-two']],
+		];
+	}
+
+	/**
+	 * @param list<string> $expectedEmails
+	 * @param list<string> $expectedUsers
+	 */
+	#[DataProvider('approverPreferences')]
+	public function testRespectsTheChannelEachApproverTurnedOff(
+		string $channel,
+		array $expectedEmails,
+		array $expectedUsers,
+	): void {
+		$this->seedApprovers();
+		$this->prepareSignerUid(false);
+		$this->setIdentificationDocumentsPolicy(true);
+		Server::get(IUserConfig::class)->setValueString(
+			'approver-one',
+			'activity',
+			'notify_' . $channel . '_' . IdDocEvent::Submitted->activityType(),
+			'0',
+		);
+
+		$this->submitDocuments(null, [['type' => 'IDENTIFICATION', 'name' => 'id.pdf']]);
+
+		$this->assertEqualsCanonicalizing($expectedEmails, array_column($this->deliveredSubmissionEmails, 'email'));
+		$this->assertEqualsCanonicalizing($expectedUsers, array_map(
+			static fn (INotification $notification): string => $notification->getUser(),
+			$this->deliveredSubmissionInApp(),
+		));
 	}
 
 	#[DataProvider('signerContexts')]
@@ -581,6 +624,11 @@ final class IdDocSubmissionNotificationTest extends IntegrationTestCase {
 			$inAppChannel,
 			$notificationManager,
 			$clock,
+			new NotificationPreferenceResolver(
+				Server::get(IAppConfig::class),
+				Server::get(IUserConfig::class),
+				new ActivitySettingsStore(Server::get(IActivityManager::class)),
+			),
 		);
 		$approverResolver = new IdDocApproverRecipientResolver($idDocsPolicy, Server::get(IGroupManager::class));
 		$throttle = new IdDocSubmissionThrottle($this->db, $clock);

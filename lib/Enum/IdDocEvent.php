@@ -20,6 +20,11 @@ enum IdDocEvent: string {
 		};
 	}
 
+	/** Activity setting that lets people turn this notice off. */
+	public function activityType(): string {
+		return 'libresign_' . $this->value;
+	}
+
 	/** Stable per document, so a repeated event is not delivered twice. */
 	public function sourceEventId(int $idDocId): string {
 		return str_replace('_', '-', $this->value) . ':' . $idDocId;
