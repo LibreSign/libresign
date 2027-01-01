@@ -12,7 +12,7 @@ namespace OCA\Libresign\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\IDBConnection;
@@ -40,22 +40,22 @@ class Version12000Date20250127160457 extends SimpleMigrationStep {
 		if (!$schema->hasTable('libresign_id_docs')) {
 			$table = $schema->createTable('libresign_id_docs');
 
-			$table->addColumn('id', Types::BIGINT, [
+			$table->addColumn('id', ColumnType::Bigint, [
 				'autoincrement' => true,
 				'notnull' => true,
 			]);
-			$table->addColumn('file_id', Types::BIGINT, [
+			$table->addColumn('file_id', ColumnType::Bigint, [
 				'notnull' => true,
 			]);
-			$table->addColumn('sign_request_id', Types::BIGINT, [
+			$table->addColumn('sign_request_id', ColumnType::Bigint, [
 				'unsigned' => true,
 				'notnull' => false,
 			]);
-			$table->addColumn('user_id', Types::STRING, [
+			$table->addColumn('user_id', ColumnType::String, [
 				'length' => 64,
 				'notnull' => false,
 			]);
-			$table->addColumn('file_type', Types::STRING, [
+			$table->addColumn('file_type', ColumnType::String, [
 				'notnull' => true,
 			]);
 			$table->setPrimaryKey(['id']);

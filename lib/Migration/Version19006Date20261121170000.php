@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -25,54 +25,54 @@ final class Version19006Date20261121170000 extends SimpleMigrationStep {
 		}
 
 		$table = $schema->createTable('libresign_signing_integration');
-		$table->addColumn('id', Types::INTEGER, [
+		$table->addColumn('id', ColumnType::Integer, [
 			'autoincrement' => true,
 			'unsigned' => true,
 			'notnull' => true,
 			'comment' => 'Internal numeric key for stable database ordering and pagination.',
 		]);
-		$table->addColumn('public_id', Types::STRING, [
+		$table->addColumn('public_id', ColumnType::String, [
 			'length' => 32,
 			'notnull' => true,
 			'comment' => 'Opaque stable integration ID exposed to authorized administrators.',
 		]);
-		$table->addColumn('driver_id', Types::STRING, [
+		$table->addColumn('driver_id', ColumnType::String, [
 			'length' => 64,
 			'notnull' => true,
 			'comment' => 'Declarative driver ID, independent of the configured instance.',
 		]);
-		$table->addColumn('name', Types::STRING, [
+		$table->addColumn('name', ColumnType::String, [
 			'length' => 128,
 			'notnull' => true,
 			'comment' => 'Administrator-defined display name for this integration.',
 		]);
-		$table->addColumn('configuration', Types::TEXT, [
+		$table->addColumn('configuration', ColumnType::Text, [
 			'notnull' => true,
 			'comment' => 'Validated non-secret driver configuration encoded as JSON.',
 		]);
-		$table->addColumn('secrets_enc', Types::TEXT, [
+		$table->addColumn('secrets_enc', ColumnType::Text, [
 			'notnull' => true,
 			'comment' => 'Secrets encrypted with the Nextcloud ICrypto service; never API output.',
 		]);
-		$table->addColumn('enabled', Types::SMALLINT, [
+		$table->addColumn('enabled', ColumnType::Smallint, [
 			'notnull' => true,
 			'default' => 0,
 			'comment' => 'Administrative enablement only; distinct from the global experimental gate.',
 		]);
-		$table->addColumn('revision', Types::INTEGER, [
+		$table->addColumn('revision', ColumnType::Integer, [
 			'notnull' => true,
 			'default' => 1,
 			'comment' => 'Optimistic concurrency revision, incremented on each modification.',
 		]);
-		$table->addColumn('created_at', Types::DATETIME, [
+		$table->addColumn('created_at', ColumnType::Datetime, [
 			'notnull' => true,
 			'comment' => 'UTC creation timestamp of the configured integration.',
 		]);
-		$table->addColumn('updated_at', Types::DATETIME, [
+		$table->addColumn('updated_at', ColumnType::Datetime, [
 			'notnull' => true,
 			'comment' => 'UTC timestamp of the last configuration or lifecycle change.',
 		]);
-		$table->addColumn('deleted_at', Types::DATETIME, [
+		$table->addColumn('deleted_at', ColumnType::Datetime, [
 			'notnull' => false,
 			'comment' => 'UTC deletion timestamp; deleted records retain audit identity.',
 		]);

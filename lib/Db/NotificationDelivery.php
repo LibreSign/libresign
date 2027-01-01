@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Db;
 
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setCorrelationId(string $value)
@@ -58,11 +58,11 @@ final class NotificationDelivery extends Entity {
 	protected ?\DateTime $updatedAt = null;
 
 	public function __construct() {
-		$this->addType('fileId', Types::INTEGER);
-		$this->addType('signRequestId', Types::INTEGER);
-		$this->addType('attemptCount', Types::INTEGER);
-		$this->addType('nextAttemptAt', Types::DATETIME);
-		$this->addType('createdAt', Types::DATETIME);
-		$this->addType('updatedAt', Types::DATETIME);
+		$this->addType('fileId', ColumnType::Integer);
+		$this->addType('signRequestId', ColumnType::Integer);
+		$this->addType('attemptCount', ColumnType::Integer);
+		$this->addType('nextAttemptAt', ColumnType::Datetime);
+		$this->addType('createdAt', ColumnType::Datetime);
+		$this->addType('updatedAt', ColumnType::Datetime);
 	}
 }

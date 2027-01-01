@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Db;
 
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setId(int $id)
@@ -35,13 +35,13 @@ class UserElement extends Entity {
 	/** @var ?array{url: string, nodeId: non-negative-int} */
 	public ?array $file = null;
 	public function __construct() {
-		$this->addType('id', Types::INTEGER);
-		$this->addType('type', Types::STRING);
-		$this->addType('nodeId', Types::INTEGER);
-		$this->addType('userId', Types::STRING);
-		$this->addType('starred', Types::INTEGER);
-		$this->addType('createdAt', Types::DATETIME);
-		$this->addType('metadata', Types::JSON);
+		$this->addType('id', ColumnType::Integer);
+		$this->addType('type', ColumnType::String);
+		$this->addType('nodeId', ColumnType::Integer);
+		$this->addType('userId', ColumnType::String);
+		$this->addType('starred', ColumnType::Integer);
+		$this->addType('createdAt', ColumnType::Datetime);
+		$this->addType('metadata', ColumnType::Json);
 	}
 
 	public function isDeletedAccount(): bool {

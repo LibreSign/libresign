@@ -9,9 +9,9 @@ declare(strict_types=1);
 namespace OCA\Libresign\Migration;
 
 use Closure;
-use Doctrine\DBAL\Schema\Table;
-use Doctrine\DBAL\Types\Types;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\Schema\ColumnType;
+use OCP\DB\Schema\ITable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -25,18 +25,18 @@ class Version2040Date20211030204227 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ISchemaWrapper {
 		$schema = $schemaClosure();
-		/** @var Table */
+		/** @var ITable */
 		$libresignFile = $schema->getTable('libresign_file');
 		if (!$libresignFile->hasColumn('status')) {
 			$libresignFile->dropColumn('enabled');
-			$libresignFile->addColumn('status', 'smallint', [
+			$libresignFile->addColumn('status', ColumnType::Smallint, [
 				'notnull' => true,
 				'length' => 1,
 			]);
 		}
 		$libresignFileUser = $schema->getTable('libresign_file_user');
 		if (!$libresignFileUser->hasColumn('code')) {
-			$libresignFileUser->addColumn('code', Types::STRING, [
+			$libresignFileUser->addColumn('code', ColumnType::String, [
 				'notnull' => false,
 				'length' => 256,
 			]);

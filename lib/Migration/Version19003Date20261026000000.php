@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -27,7 +27,7 @@ final class Version19003Date20261026000000 extends SimpleMigrationStep {
 		if ($table->hasColumn('message_enc')) {
 			return null;
 		}
-		$table->addColumn('message_enc', Types::TEXT, ['notnull' => false]);
+		$table->addColumn('message_enc', ColumnType::Text, ['notnull' => false]);
 		return $schema;
 	}
 }

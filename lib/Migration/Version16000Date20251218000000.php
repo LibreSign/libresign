@@ -11,7 +11,7 @@ namespace OCA\Libresign\Migration;
 use Closure;
 use OCA\Libresign\Enum\NodeType;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -32,7 +32,7 @@ class Version16000Date20251218000000 extends SimpleMigrationStep {
 		$table = $schema->getTable('libresign_file');
 
 		if (!$table->hasColumn('node_type')) {
-			$table->addColumn('node_type', Types::STRING, [
+			$table->addColumn('node_type', ColumnType::String, [
 				'notnull' => true,
 				'length' => 10,
 				'default' => NodeType::FILE->value,
@@ -40,7 +40,7 @@ class Version16000Date20251218000000 extends SimpleMigrationStep {
 		}
 
 		if (!$table->hasColumn('parent_file_id')) {
-			$table->addColumn('parent_file_id', Types::INTEGER, [
+			$table->addColumn('parent_file_id', ColumnType::Integer, [
 				'notnull' => false,
 				'default' => null,
 			]);

@@ -11,7 +11,7 @@ namespace OCA\Libresign\Db;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setId(int $uid)
@@ -65,22 +65,22 @@ class SignRequest extends Entity {
 	protected bool $rejectionCommentPrivate = false;
 
 	public function __construct() {
-		$this->addType('id', Types::INTEGER);
-		$this->addType('fileId', Types::INTEGER);
-		$this->addType('uuid', Types::STRING);
-		$this->addType('displayName', Types::STRING);
-		$this->addType('description', Types::STRING);
-		$this->addType('createdAt', Types::DATETIME);
-		$this->addType('signed', Types::DATETIME);
-		$this->addType('signedHash', Types::STRING);
-		$this->addType('metadata', Types::JSON);
-		$this->addType('docmdpLevel', Types::SMALLINT);
-		$this->addType('signingOrder', Types::INTEGER);
-		$this->addType('status', Types::SMALLINT);
-		$this->addType('participantRole', Types::STRING);
-		$this->addType('rejectedAt', Types::DATETIME);
-		$this->addType('rejectionComment', Types::STRING);
-		$this->addType('rejectionCommentPrivate', Types::BOOLEAN);
+		$this->addType('id', ColumnType::Integer);
+		$this->addType('fileId', ColumnType::Integer);
+		$this->addType('uuid', ColumnType::String);
+		$this->addType('displayName', ColumnType::String);
+		$this->addType('description', ColumnType::String);
+		$this->addType('createdAt', ColumnType::Datetime);
+		$this->addType('signed', ColumnType::Datetime);
+		$this->addType('signedHash', ColumnType::String);
+		$this->addType('metadata', ColumnType::Json);
+		$this->addType('docmdpLevel', ColumnType::Smallint);
+		$this->addType('signingOrder', ColumnType::Integer);
+		$this->addType('status', ColumnType::Smallint);
+		$this->addType('participantRole', ColumnType::String);
+		$this->addType('rejectedAt', ColumnType::Datetime);
+		$this->addType('rejectionComment', ColumnType::String);
+		$this->addType('rejectionCommentPrivate', ColumnType::Boolean);
 	}
 
 	public function getParticipantRoleEnum(): ParticipantRole {

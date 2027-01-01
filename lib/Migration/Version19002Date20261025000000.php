@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -23,20 +23,20 @@ final class Version19002Date20261025000000 extends SimpleMigrationStep {
 		$changed = false;
 		if (!$schema->hasTable('libresign_notification_delivery')) {
 			$delivery = $schema->createTable('libresign_notification_delivery');
-			$delivery->addColumn('id', Types::INTEGER, ['autoincrement' => true, 'unsigned' => true, 'notnull' => true]);
-			$delivery->addColumn('event_key', Types::STRING, ['length' => 64, 'notnull' => true]);
-			$delivery->addColumn('correlation_id', Types::STRING, ['length' => 64, 'notnull' => true]);
-			$delivery->addColumn('event_type', Types::STRING, ['length' => 48, 'notnull' => true]);
-			$delivery->addColumn('channel', Types::STRING, ['length' => 48, 'notnull' => true]);
-			$delivery->addColumn('file_id', Types::INTEGER, ['notnull' => true]);
-			$delivery->addColumn('sign_request_id', Types::INTEGER, ['notnull' => false]);
-			$delivery->addColumn('owner_id', Types::STRING, ['length' => 64, 'notnull' => true]);
-			$delivery->addColumn('recipient_enc', Types::TEXT, ['notnull' => true]);
-			$delivery->addColumn('message_enc', Types::TEXT, ['notnull' => false]);
-			$delivery->addColumn('state', Types::STRING, ['length' => 32, 'notnull' => true]);
-			$delivery->addColumn('next_attempt_at', Types::DATETIME, ['notnull' => false]);
-			$delivery->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
-			$delivery->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$delivery->addColumn('id', ColumnType::Integer, ['autoincrement' => true, 'unsigned' => true, 'notnull' => true]);
+			$delivery->addColumn('event_key', ColumnType::String, ['length' => 64, 'notnull' => true]);
+			$delivery->addColumn('correlation_id', ColumnType::String, ['length' => 64, 'notnull' => true]);
+			$delivery->addColumn('event_type', ColumnType::String, ['length' => 48, 'notnull' => true]);
+			$delivery->addColumn('channel', ColumnType::String, ['length' => 48, 'notnull' => true]);
+			$delivery->addColumn('file_id', ColumnType::Integer, ['notnull' => true]);
+			$delivery->addColumn('sign_request_id', ColumnType::Integer, ['notnull' => false]);
+			$delivery->addColumn('owner_id', ColumnType::String, ['length' => 64, 'notnull' => true]);
+			$delivery->addColumn('recipient_enc', ColumnType::Text, ['notnull' => true]);
+			$delivery->addColumn('message_enc', ColumnType::Text, ['notnull' => false]);
+			$delivery->addColumn('state', ColumnType::String, ['length' => 32, 'notnull' => true]);
+			$delivery->addColumn('next_attempt_at', ColumnType::Datetime, ['notnull' => false]);
+			$delivery->addColumn('created_at', ColumnType::Datetime, ['notnull' => true]);
+			$delivery->addColumn('updated_at', ColumnType::Datetime, ['notnull' => true]);
 			$delivery->setPrimaryKey(['id']);
 			$delivery->addUniqueIndex(['event_key'], 'ls_notify_event_uidx');
 			$delivery->addIndex(['correlation_id', 'channel'], 'ls_notify_correl_idx');
@@ -50,12 +50,12 @@ final class Version19002Date20261025000000 extends SimpleMigrationStep {
 		}
 		if (!$schema->hasTable('libresign_notification_attempt')) {
 			$attempt = $schema->createTable('libresign_notification_attempt');
-			$attempt->addColumn('id', Types::INTEGER, ['autoincrement' => true, 'unsigned' => true, 'notnull' => true]);
-			$attempt->addColumn('delivery_id', Types::INTEGER, ['unsigned' => true, 'notnull' => true]);
-			$attempt->addColumn('state', Types::STRING, ['length' => 32, 'notnull' => true]);
-			$attempt->addColumn('reason_code', Types::STRING, ['length' => 64, 'notnull' => false]);
-			$attempt->addColumn('started_at', Types::DATETIME, ['notnull' => true]);
-			$attempt->addColumn('finished_at', Types::DATETIME, ['notnull' => false]);
+			$attempt->addColumn('id', ColumnType::Integer, ['autoincrement' => true, 'unsigned' => true, 'notnull' => true]);
+			$attempt->addColumn('delivery_id', ColumnType::Integer, ['unsigned' => true, 'notnull' => true]);
+			$attempt->addColumn('state', ColumnType::String, ['length' => 32, 'notnull' => true]);
+			$attempt->addColumn('reason_code', ColumnType::String, ['length' => 64, 'notnull' => false]);
+			$attempt->addColumn('started_at', ColumnType::Datetime, ['notnull' => true]);
+			$attempt->addColumn('finished_at', ColumnType::Datetime, ['notnull' => false]);
 			$attempt->setPrimaryKey(['id']);
 			$attempt->addIndex(['delivery_id', 'started_at'], 'ls_notify_attempt_idx');
 			$attempt->addIndex(['finished_at'], 'ls_notify_attempt_age_idx');

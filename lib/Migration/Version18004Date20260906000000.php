@@ -11,7 +11,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -36,21 +36,21 @@ class Version18004Date20260906000000 extends SimpleMigrationStep {
 		$changed = false;
 
 		if (!$table->hasColumn('rejected_at')) {
-			$table->addColumn('rejected_at', Types::DATETIME, [
+			$table->addColumn('rejected_at', ColumnType::Datetime, [
 				'notnull' => false,
 			]);
 			$changed = true;
 		}
 
 		if (!$table->hasColumn('rejection_comment')) {
-			$table->addColumn('rejection_comment', Types::TEXT, [
+			$table->addColumn('rejection_comment', ColumnType::Text, [
 				'notnull' => false,
 			]);
 			$changed = true;
 		}
 
 		if (!$table->hasColumn('rejection_comment_private')) {
-			$table->addColumn('rejection_comment_private', Types::BOOLEAN, [
+			$table->addColumn('rejection_comment_private', ColumnType::Boolean, [
 				'notnull' => true,
 				'default' => false,
 			]);

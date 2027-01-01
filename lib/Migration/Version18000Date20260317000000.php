@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -27,38 +27,38 @@ class Version18000Date20260317000000 extends SimpleMigrationStep {
 			$permissionSetTable = $schema->getTable('libresign_permission_set');
 		} else {
 			$permissionSetTable = $schema->createTable('libresign_permission_set');
-			$permissionSetTable->addColumn('id', Types::INTEGER, [
+			$permissionSetTable->addColumn('id', ColumnType::Integer, [
 				'autoincrement' => true,
 				'notnull' => true,
 				'unsigned' => true,
 			]);
-			$permissionSetTable->addColumn('name', Types::STRING, [
+			$permissionSetTable->addColumn('name', ColumnType::String, [
 				'notnull' => true,
 				'length' => 255,
 			]);
-			$permissionSetTable->addColumn('description', Types::TEXT, [
+			$permissionSetTable->addColumn('description', ColumnType::Text, [
 				'notnull' => false,
 			]);
-			$permissionSetTable->addColumn('scope_type', Types::STRING, [
+			$permissionSetTable->addColumn('scope_type', ColumnType::String, [
 				'notnull' => true,
 				'length' => 64,
 			]);
-			$permissionSetTable->addColumn('enabled', Types::SMALLINT, [
+			$permissionSetTable->addColumn('enabled', ColumnType::Smallint, [
 				'notnull' => true,
 				'default' => 1,
 			]);
-			$permissionSetTable->addColumn('priority', Types::SMALLINT, [
+			$permissionSetTable->addColumn('priority', ColumnType::Smallint, [
 				'notnull' => true,
 				'default' => 0,
 			]);
-			$permissionSetTable->addColumn('policy_json', Types::TEXT, [
+			$permissionSetTable->addColumn('policy_json', ColumnType::Text, [
 				'notnull' => true,
 				'default' => '{}',
 			]);
-			$permissionSetTable->addColumn('created_at', Types::DATETIME, [
+			$permissionSetTable->addColumn('created_at', ColumnType::Datetime, [
 				'notnull' => true,
 			]);
-			$permissionSetTable->addColumn('updated_at', Types::DATETIME, [
+			$permissionSetTable->addColumn('updated_at', ColumnType::Datetime, [
 				'notnull' => true,
 			]);
 			$permissionSetTable->setPrimaryKey(['id']);
@@ -67,24 +67,24 @@ class Version18000Date20260317000000 extends SimpleMigrationStep {
 
 		if (!$schema->hasTable('libresign_permission_set_binding')) {
 			$table = $schema->createTable('libresign_permission_set_binding');
-			$table->addColumn('id', Types::INTEGER, [
+			$table->addColumn('id', ColumnType::Integer, [
 				'autoincrement' => true,
 				'notnull' => true,
 				'unsigned' => true,
 			]);
-			$table->addColumn('permission_set_id', Types::INTEGER, [
+			$table->addColumn('permission_set_id', ColumnType::Integer, [
 				'notnull' => true,
 				'unsigned' => true,
 			]);
-			$table->addColumn('target_type', Types::STRING, [
+			$table->addColumn('target_type', ColumnType::String, [
 				'notnull' => true,
 				'length' => 64,
 			]);
-			$table->addColumn('target_id', Types::STRING, [
+			$table->addColumn('target_id', ColumnType::String, [
 				'notnull' => true,
 				'length' => 255,
 			]);
-			$table->addColumn('created_at', Types::DATETIME, [
+			$table->addColumn('created_at', ColumnType::Datetime, [
 				'notnull' => true,
 			]);
 			$table->setPrimaryKey(['id']);

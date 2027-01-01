@@ -12,7 +12,7 @@ namespace OCA\Libresign\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
@@ -41,19 +41,19 @@ class Version12000Date20250325155910 extends SimpleMigrationStep {
 		$schema = $schemaClosure();
 		$tableFile = $schema->getTable('libresign_file');
 		if (!$tableFile->hasColumn('created_at')) {
-			$tableFile->addColumn('created_at', Types::DATETIME, [
+			$tableFile->addColumn('created_at', ColumnType::Datetime, [
 				'notnull' => false,
 			]);
 		}
 
 		$tableSignRequest = $schema->getTable('libresign_sign_request');
 		if (!$tableSignRequest->hasColumn('created_at')) {
-			$tableSignRequest->addColumn('created_at', Types::DATETIME, [
+			$tableSignRequest->addColumn('created_at', ColumnType::Datetime, [
 				'notnull' => false,
 			]);
 		}
 		if (!$tableSignRequest->hasColumn('signed')) {
-			$tableSignRequest->addColumn('signed', Types::DATETIME, [
+			$tableSignRequest->addColumn('signed', ColumnType::Datetime, [
 				'notnull' => false,
 			]);
 		}

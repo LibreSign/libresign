@@ -12,7 +12,7 @@ use Closure;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -39,14 +39,14 @@ class Version15000Date20251209000000 extends SimpleMigrationStep {
 		if ($schema->hasTable('libresign_sign_request')) {
 			$tableSignRequest = $schema->getTable('libresign_sign_request');
 			if (!$tableSignRequest->hasColumn('signing_order')) {
-				$tableSignRequest->addColumn('signing_order', Types::INTEGER, [
+				$tableSignRequest->addColumn('signing_order', ColumnType::Integer, [
 					'notnull' => true,
 					'default' => 1,
 					'comment' => 'Numeric order/stage for sequential signing (e.g., 1, 2, 3)',
 				]);
 			}
 			if (!$tableSignRequest->hasColumn('status')) {
-				$tableSignRequest->addColumn('status', Types::SMALLINT, [
+				$tableSignRequest->addColumn('status', ColumnType::Smallint, [
 					'notnull' => true,
 					'default' => 0,
 					'comment' => 'Status: 0=draft, 1=able_to_sign, 2=signed',
@@ -57,7 +57,7 @@ class Version15000Date20251209000000 extends SimpleMigrationStep {
 		if ($schema->hasTable('libresign_file')) {
 			$tableFile = $schema->getTable('libresign_file');
 			if (!$tableFile->hasColumn('signature_flow')) {
-				$tableFile->addColumn('signature_flow', Types::SMALLINT, [
+				$tableFile->addColumn('signature_flow', ColumnType::Smallint, [
 					'notnull' => true,
 					'default' => SignatureFlow::NUMERIC_NONE,
 					'comment' => 'Signature flow mode: 0=none (no admin enforcement), 1=parallel, 2=ordered_numeric',

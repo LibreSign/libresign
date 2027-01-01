@@ -10,7 +10,7 @@ namespace OCA\Libresign\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -26,7 +26,7 @@ final class Version19008Date20261210120000 extends SimpleMigrationStep {
 		if ($table->hasColumn('publication_artifact')) {
 			return null;
 		}
-		$table->addColumn('publication_artifact', Types::TEXT, [
+		$table->addColumn('publication_artifact', ColumnType::Text, [
 			'notnull' => false,
 			'comment' => 'Folder, owner, file name and SHA-256 of the signed PDF, recorded before the file is created',
 		]);

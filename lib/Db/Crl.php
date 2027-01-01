@@ -12,7 +12,7 @@ namespace OCA\Libresign\Db;
 use OCA\Libresign\Enum\CertificateType;
 use OCA\Libresign\Enum\CRLStatus;
 use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 
 /**
  * @method void setId(int $id)
@@ -68,22 +68,22 @@ class Crl extends Entity {
 	protected string $certificateType = 'leaf';
 
 	public function __construct() {
-		$this->addType('id', Types::BIGINT);
-		$this->addType('serialNumber', Types::STRING);
-		$this->addType('status', Types::STRING);
-		$this->addType('reasonCode', Types::SMALLINT);
-		$this->addType('crlNumber', Types::BIGINT);
-		$this->addType('revokedAt', Types::DATETIME);
-		$this->addType('invalidityDate', Types::DATETIME);
-		$this->addType('issuedAt', Types::DATETIME);
-		$this->addType('validTo', Types::DATETIME);
-		$this->addType('comment', Types::STRING);
-		$this->addType('engine', Types::STRING);
-		$this->addType('instanceId', Types::STRING);
-		$this->addType('generation', Types::BIGINT);
-		$this->addType('issuer', Types::TEXT);
-		$this->addType('subject', Types::TEXT);
-		$this->addType('certificateType', Types::STRING);
+		$this->addType('id', ColumnType::Bigint);
+		$this->addType('serialNumber', ColumnType::String);
+		$this->addType('status', ColumnType::String);
+		$this->addType('reasonCode', ColumnType::Smallint);
+		$this->addType('crlNumber', ColumnType::Bigint);
+		$this->addType('revokedAt', ColumnType::Datetime);
+		$this->addType('invalidityDate', ColumnType::Datetime);
+		$this->addType('issuedAt', ColumnType::Datetime);
+		$this->addType('validTo', ColumnType::Datetime);
+		$this->addType('comment', ColumnType::String);
+		$this->addType('engine', ColumnType::String);
+		$this->addType('instanceId', ColumnType::String);
+		$this->addType('generation', ColumnType::Bigint);
+		$this->addType('issuer', ColumnType::Text);
+		$this->addType('subject', ColumnType::Text);
+		$this->addType('certificateType', ColumnType::String);
 	}
 
 	public function getStatus(): string {
