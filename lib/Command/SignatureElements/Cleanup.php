@@ -13,12 +13,14 @@ use OCA\Libresign\Service\FolderService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /** Explicit retention for guest images, including keys orphaned by secret rotation. */
+#[AsCommand(name: 'libresign:signature-elements:cleanup', description: 'Purge old saved email signatures and anonymous session images, even when their policy is disabled')]
 class Cleanup extends Command {
 	public function __construct(
 		private FolderService $folderService,
@@ -29,8 +31,7 @@ class Cleanup extends Command {
 
 	#[\Override]
 	protected function configure(): void {
-		$this->setName('libresign:signature-elements:cleanup')
-			->setDescription('Purge old saved email signatures and anonymous session images, even when their policy is disabled')
+		$this
 			->addOption('days', null, InputOption::VALUE_REQUIRED, 'Delete folders whose images have not changed in this many days (required)')
 			->addOption('dry-run', null, InputOption::VALUE_NONE, 'List eligible folders without deleting them');
 	}

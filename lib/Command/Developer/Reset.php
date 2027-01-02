@@ -14,10 +14,13 @@ use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'libresign:developer:reset', description: 'Clean all LibreSign data')]
 class Reset extends Base {
 	public function __construct(
 		private IConfig $config,
@@ -36,8 +39,6 @@ class Reset extends Base {
 	#[\Override]
 	protected function configure(): void {
 		$this
-			->setName('libresign:developer:reset')
-			->setDescription('Clean all LibreSign data')
 			->addOption(
 				name: 'all',
 				shortcut: null,
@@ -162,9 +163,9 @@ class Reset extends Base {
 			$output->writeln('<error>Please inform what you want to reset</error>');
 			$output->writeln('<error>--all to all</error>');
 			$output->writeln('<error>--help to check the available options</error>');
-			return 1;
+			return Command::FAILURE;
 		}
-		return 0;
+		return Command::SUCCESS;
 	}
 
 	private function resetNotifications(string $user): void {

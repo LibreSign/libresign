@@ -10,16 +10,17 @@ namespace OCA\Libresign\Command\Configure;
 
 use InvalidArgumentException;
 use OCA\Libresign\Command\Base;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'libresign:configure:cfssl', description: 'Configure Cfssl')]
 class Cfssl extends Base {
 	#[\Override]
 	protected function configure(): void {
 		$this
-			->setName('libresign:configure:cfssl')
-			->setDescription('Configure Cfssl')
 			->addOption(
 				name: 'cn',
 				shortcut: null,
@@ -117,6 +118,6 @@ class Cfssl extends Base {
 				'cfsslUri' => $cfsslUri,
 			]
 		);
-		return 0;
+		return Command::SUCCESS;
 	}
 }

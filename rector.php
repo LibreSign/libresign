@@ -47,6 +47,11 @@ return RectorConfig::configure()
 	->withRules([
 		\Nextcloud\Rector\Rector\OrderBySortDirectionRector::class,
 	])
+	// Symfony
+	->withRules([
+		\Rector\Symfony\Symfony51\Rector\ClassMethod\CommandConstantReturnCodeRector::class,
+		\Rector\Symfony\Symfony61\Rector\Class_\CommandConfigureToAttributeRector::class,
+	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		// the previous exception can carry secrets, added case by case

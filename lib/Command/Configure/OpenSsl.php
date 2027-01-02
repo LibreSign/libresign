@@ -10,16 +10,17 @@ namespace OCA\Libresign\Command\Configure;
 
 use InvalidArgumentException;
 use OCA\Libresign\Command\Base;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'libresign:configure:openssl', description: 'Configure OpenSSL')]
 class OpenSsl extends Base {
 	#[\Override]
 	protected function configure(): void {
 		$this
-			->setName('libresign:configure:openssl')
-			->setDescription('Configure OpenSSL')
 			->addOption(
 				name: 'cn',
 				shortcut: null,
@@ -90,6 +91,6 @@ class OpenSsl extends Base {
 			'openssl',
 			$names,
 		);
-		return 0;
+		return Command::SUCCESS;
 	}
 }

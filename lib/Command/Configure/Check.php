@@ -11,6 +11,8 @@ namespace OCA\Libresign\Command\Configure;
 use OC\Core\Command\Base;
 use OCA\Libresign\Service\SetupCheck\ConfigureCheckResult;
 use OCA\Libresign\Service\SetupCheckResultService;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Helper\TableCell;
 use Symfony\Component\Console\Helper\TableCellStyle;
@@ -18,6 +20,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'libresign:configure:check', description: 'Check configure')]
 class Check extends Base {
 
 	public function __construct(
@@ -29,8 +32,6 @@ class Check extends Base {
 	#[\Override]
 	protected function configure(): void {
 		$this
-			->setName('libresign:configure:check')
-			->setDescription('Check configure')
 			->addOption(
 				name: 'sign',
 				shortcut: 's',
@@ -89,7 +90,7 @@ class Check extends Base {
 				->render();
 		}
 
-		return 0;
+		return Command::SUCCESS;
 	}
 
 	private function getStatusColor(string $status): string {

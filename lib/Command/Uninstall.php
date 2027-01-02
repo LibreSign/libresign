@@ -9,16 +9,17 @@ declare(strict_types=1);
 namespace OCA\Libresign\Command;
 
 use OCA\Libresign\Service\Install\InstallTarget;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'libresign:uninstall', description: 'Uninstall files')]
 class Uninstall extends Base {
 	#[\Override]
 	protected function configure(): void {
 		$this
-			->setName('libresign:uninstall')
-			->setDescription('Uninstall files')
 			->addOption(
 				name: 'all',
 				shortcut: null,
@@ -72,7 +73,7 @@ class Uninstall extends Base {
 				$output->writeln('<error>Please inform what you want to uninstall</error>');
 				$output->writeln('<error>--all to all</error>');
 				$output->writeln('<error>--help to check the available options</error>');
-				return 1;
+				return Command::FAILURE;
 			}
 
 			foreach ($resources as $resource) {
@@ -84,7 +85,7 @@ class Uninstall extends Base {
 		}
 
 		$output->writeln('Finished with success.');
-		return 0;
+		return Command::SUCCESS;
 	}
 
 	/**
