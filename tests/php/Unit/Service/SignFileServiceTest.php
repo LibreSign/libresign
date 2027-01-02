@@ -337,7 +337,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequestB->setId(200);
 		$signRequestB->setUuid('uuid-b');
 
-		$this->folderService->method('getReadableNodeById')
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')
 			->with('user1', 20)
 			->willReturn($this->createStub(\OCP\Files\File::class));
 
@@ -432,7 +432,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest->setId(200);
 		$signRequest->setUuid('uuid-b');
 
-		$this->folderService->method('getReadableNodeById')
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')
 			->with('user1', 20)
 			->willReturn($this->createStub(\OCP\Files\File::class));
 
@@ -1481,7 +1481,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile = $this->createRequestWithStoredFooter($status, $metadata, FooterPolicyValue::encode(['validationSite' => 'https://frozen.example/']));
 		if ($envelope instanceof File) {
 			$libreSignFile->setParentFileId(5);
-			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
+			$this->fileMapper->expects($this->atLeastOnce())->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
 		}
 
 		$actual = $this->getSignatureParamsFor($libreSignFile);
@@ -1588,7 +1588,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->setDocmdpLevelEnum(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED);
 		if ($envelope instanceof File) {
 			$libreSignFile->setParentFileId(5);
-			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
+			$this->fileMapper->expects($this->atLeastOnce())->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
 		}
 
 		$pfx = $this->createMock(\OCP\Files\File::class);
@@ -2499,7 +2499,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest->setSigningOrder(0);
 		$signRequest->setStatus(SignRequestStatus::REJECTED->value);
 
-		$this->signRequestMapper->method('getByUuid')->with($uuid)->willReturn($signRequest);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByUuid')->with($uuid)->willReturn($signRequest);
 		$this->sequentialSigningService->method('isOrderedNumericFlow')->willReturn(false);
 
 		$this->expectException(LibresignException::class);
@@ -2590,7 +2590,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setNodeType('file');
 		$document = new IdDocs();
 		$document->setRejectedAt(new \DateTime('2026-11-12T12:00:00Z'));
-		$this->idDocsMapper->method('getByFileId')->with(10)->willReturn($document);
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByFileId')->with(10)->willReturn($document);
 		$this->signRequestService->expects($this->never())->method('createOrUpdateSignRequest');
 		$this->signRequestMapper->expects($this->never())->method('getByUuid');
 		$this->signRequestMapper->expects($this->never())->method('getByFileId');
@@ -2859,11 +2859,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$childSr2->setId(21);
 		$childSr2->setFileId(3);
 
-		$this->fileMapper->method('getChildrenFiles')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')
 			->with(1)
 			->willReturn([$child1, $child2]);
 
-		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(1, 10)
 			->willReturn([$childSr1, $childSr2]);
 
@@ -2886,7 +2886,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setId(10);
 
-		$this->fileMapper->method('getChildrenFiles')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')
 			->with(1)
 			->willReturn([]);
 
@@ -2962,7 +2962,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$envelope = new File();
 			$envelope->setId($expectedEnvelopeId);
 			$envelope->setNodeType('envelope');
-			$this->fileMapper->method('getById')
+			$this->fileMapper->expects($this->atLeastOnce())->method('getById')
 				->with($expectedEnvelopeId)
 				->willReturn($envelope);
 
@@ -2974,7 +2974,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$envelopeSignRequest->setId(100);
 			$envelopeSignRequest->setFileId($expectedEnvelopeId);
 
-			$this->signRequestMapper->method('getByIdentifyMethodAndFileId')
+			$this->signRequestMapper->expects($this->atLeastOnce())->method('getByIdentifyMethodAndFileId')
 				->with($identifyMethod, $expectedEnvelopeId)
 				->willReturn($envelopeSignRequest);
 
@@ -3133,7 +3133,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signedDocumentRequest = new SignRequest();
 		$signedDocumentRequest->setId(11);
 		$signedDocumentRequest->setSigned($signedDate);
-		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(1, 10)
 			->willReturn([$signedDocumentRequest]);
 
@@ -3183,7 +3183,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			}
 			$requests[] = $request;
 		}
-		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')->with(1, 10)->willReturn($requests);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByEnvelopeChildrenAndIdentifyMethod')->with(1, 10)->willReturn($requests);
 
 		$this->signRequestMapper->expects($expectedComplete ? $this->once() : $this->never())->method('update');
 		$this->sequentialSigningService->method('setFile')->willReturnSelf();
@@ -3449,7 +3449,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$fileData->setNodeId(42);
 		$fileData->setUuid('file-uuid');
 
-		$this->fileMapper->method('getStorageUserIdByUuid')->with('file-uuid')->willReturn('owner');
+		$this->fileMapper->expects($this->atLeastOnce())->method('getStorageUserIdByUuid')->with('file-uuid')->willReturn('owner');
 		$userId = $initialUserId;
 		$this->folderService->method('getUserId')->willReturnCallback(function () use (&$userId): ?string {
 			return $userId;
@@ -3647,8 +3647,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$secondRequest->setId(30);
 		$secondRequest->setFileId(3);
 
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
-		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
 		$this->signRequestMapper->expects($this->atLeast(2))->method('getByFileId')->willReturnMap([
 			[2, [$firstRequest, $otherRequest]],

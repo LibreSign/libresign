@@ -116,7 +116,7 @@ final class TokenClassesTest extends TestCase {
 		$signRequest->setDisplayName('Signer');
 
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$signRequestMapper->method('getById')
+		$signRequestMapper->expects($this->atLeastOnce())->method('getById')
 			->with(171)
 			->willReturn($signRequest);
 

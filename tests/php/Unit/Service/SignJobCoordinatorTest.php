@@ -157,7 +157,7 @@ final class SignJobCoordinatorTest extends TestCase {
 		$signRequest->setFileId(10);
 		$signRequest->setUuid('sign-request-uuid');
 		$this->fileMapper->method('getById')->willReturn($file);
-		$this->fileMapper->method('getByIdForUpdate')->with(10)->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('deleted'));
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(10)->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('deleted'));
 		$this->fileMapper->expects($this->once())->method('invalidateCachedEntity')->with($file);
 		$this->signRequestMapper->method('getById')->willReturn($signRequest);
 		$this->signFileService->method($this->logicalNot($this->equalTo($signMethod)))->willReturnSelf();

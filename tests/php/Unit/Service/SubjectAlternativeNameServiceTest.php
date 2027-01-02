@@ -289,7 +289,7 @@ final class SubjectAlternativeNameServiceTest extends TestCase {
 			],
 		];
 
-		$this->userManager->method('getByEmail')
+		$this->userManager->expects($this->atLeastOnce())->method('getByEmail')
 			->with('user@example.com')
 			->willReturn([]);
 
@@ -308,7 +308,7 @@ final class SubjectAlternativeNameServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('john');
 
-		$this->userManager->method('get')
+		$this->userManager->expects($this->atLeastOnce())->method('get')
 			->with('john')
 			->willReturn($user);
 
@@ -327,7 +327,7 @@ final class SubjectAlternativeNameServiceTest extends TestCase {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('john');
 
-		$this->userManager->method('getByEmail')
+		$this->userManager->expects($this->atLeastOnce())->method('getByEmail')
 			->with('user@example.com')
 			->willReturn([$user]);
 

@@ -34,8 +34,8 @@ final class IdDocRejectionEmailRenderingTest extends TestCase {
 		$urls = $this->createMock(IURLGenerator::class);
 		if ($userId !== null) {
 			$recipient = $this->createMock(IUser::class);
-			$users->method('get')->with($userId)->willReturn($recipient);
-			$factory->method('getUserLanguage')->with($recipient)->willReturn($userLanguage);
+			$users->expects($this->atLeastOnce())->method('get')->with($userId)->willReturn($recipient);
+			$factory->expects($this->atLeastOnce())->method('getUserLanguage')->with($recipient)->willReturn($userLanguage);
 		} else {
 			$users->expects($this->never())->method('get');
 		}
@@ -44,7 +44,7 @@ final class IdDocRejectionEmailRenderingTest extends TestCase {
 		$l10n->method('t')->willReturnCallback(
 			static fn (string $message, array $params = []): string => $prefix . vsprintf($message, $params),
 		);
-		$factory->method('get')->with('libresign', $userLanguage)->willReturn($l10n);
+		$factory->expects($this->atLeastOnce())->method('get')->with('libresign', $userLanguage)->willReturn($l10n);
 		$urls->method('linkToRouteAbsolute')->willReturn('https://example.test/sign/synthetic/pdf');
 
 		$request = new SignRequest();

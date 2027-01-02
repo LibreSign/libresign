@@ -61,7 +61,7 @@ final class FileProgressControllerTest extends TestCase {
 	public function testCheckProgressByUuidNotFound(): void {
 		$uuid = 'non-existent-uuid';
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByUuid')
 			->with($uuid)
 			->willThrowException(new \Exception('Sign request not found'));

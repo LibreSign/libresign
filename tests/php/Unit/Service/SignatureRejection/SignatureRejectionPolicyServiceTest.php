@@ -196,7 +196,7 @@ final class SignatureRejectionPolicyServiceTest extends TestCase {
 		$child->setId(2);
 		$child->setParentFileId(1);
 
-		$this->fileMapper->method('getById')->with(1)->willReturn($this->file());
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(1)->willReturn($this->file());
 
 		$this->assertTrue($this->getService()->isEnabled($child));
 	}
@@ -243,8 +243,8 @@ final class SignatureRejectionPolicyServiceTest extends TestCase {
 			SignatureRejectionPolicy::KEY_COMMENT_MODE => 'required',
 		]));
 
-		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$addedLater, $oldest]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(1)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(1)->willReturn([$addedLater, $oldest]);
 
 		$this->assertTrue($this->getService()->isEnabled($addedLater));
 	}
@@ -265,7 +265,7 @@ final class SignatureRejectionPolicyServiceTest extends TestCase {
 		$addedLater->setMetadata($this->snapshot(SignatureRejectionPolicyConfig::defaults()->toKeyedValues()));
 
 		// Returned out of order on purpose: the resolution must not depend on it.
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$addedLater, $oldest]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(1)->willReturn([$addedLater, $oldest]);
 
 		$this->assertTrue($this->getService()->isEnabled($envelope));
 	}

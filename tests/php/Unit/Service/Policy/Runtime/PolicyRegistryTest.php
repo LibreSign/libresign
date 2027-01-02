@@ -34,7 +34,7 @@ use Psr\Container\ContainerInterface;
 final class PolicyRegistryTest extends TestCase {
 	public function testRegistryReturnsSignatureFlowDefinition(): void {
 		$container = $this->createMock(ContainerInterface::class);
-		$container->method('get')->with(SignatureFlowPolicy::class)->willReturn(new SignatureFlowPolicy());
+		$container->expects($this->atLeastOnce())->method('get')->with(SignatureFlowPolicy::class)->willReturn(new SignatureFlowPolicy());
 		$registry = new PolicyRegistry($container, [SignatureFlowPolicy::class]);
 		$definition = $registry->get(SignatureFlowPolicy::KEY);
 
@@ -46,7 +46,7 @@ final class PolicyRegistryTest extends TestCase {
 
 	public function testRegistryReturnsDocMdpDefinition(): void {
 		$container = $this->createMock(ContainerInterface::class);
-		$container->method('get')->with(DocMdpPolicy::class)->willReturn(new DocMdpPolicy());
+		$container->expects($this->atLeastOnce())->method('get')->with(DocMdpPolicy::class)->willReturn(new DocMdpPolicy());
 		$registry = new PolicyRegistry($container, [DocMdpPolicy::class]);
 		$definition = $registry->get(DocMdpPolicy::KEY);
 
@@ -58,7 +58,7 @@ final class PolicyRegistryTest extends TestCase {
 
 	public function testRegistryReturnsFooterDefinition(): void {
 		$container = $this->createMock(ContainerInterface::class);
-		$container->method('get')->with(FooterPolicy::class)->willReturn(new FooterPolicy());
+		$container->expects($this->atLeastOnce())->method('get')->with(FooterPolicy::class)->willReturn(new FooterPolicy());
 		$registry = new PolicyRegistry($container, [FooterPolicy::class]);
 		$definition = $registry->get(FooterPolicy::KEY);
 		$defaultTemplate = (string)file_get_contents(FooterHandler::DEFAULT_TEMPLATE_PATH);
@@ -121,7 +121,7 @@ final class PolicyRegistryTest extends TestCase {
 
 	public function testRegistryReturnsRequestSignGroupsDefinition(): void {
 		$container = $this->createMock(ContainerInterface::class);
-		$container->method('get')->with(RequestSignGroupsPolicy::class)->willReturn(new RequestSignGroupsPolicy());
+		$container->expects($this->atLeastOnce())->method('get')->with(RequestSignGroupsPolicy::class)->willReturn(new RequestSignGroupsPolicy());
 		$registry = new PolicyRegistry($container, [RequestSignGroupsPolicy::class]);
 		$definition = $registry->get(RequestSignGroupsPolicy::KEY);
 
@@ -144,7 +144,7 @@ final class PolicyRegistryTest extends TestCase {
 
 	public function testRegistryReturnsApprovalGroupsDefinition(): void {
 		$container = $this->createMock(ContainerInterface::class);
-		$container->method('get')->with(ApprovalGroupsPolicy::class)->willReturn(new ApprovalGroupsPolicy());
+		$container->expects($this->atLeastOnce())->method('get')->with(ApprovalGroupsPolicy::class)->willReturn(new ApprovalGroupsPolicy());
 		$registry = new PolicyRegistry($container, [ApprovalGroupsPolicy::class]);
 		$definition = $registry->get(ApprovalGroupsPolicy::KEY);
 

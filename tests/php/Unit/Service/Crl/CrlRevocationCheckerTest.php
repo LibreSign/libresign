@@ -249,7 +249,7 @@ final class CrlRevocationCheckerTest extends TestCase {
 	public function testValidateDoesNotReturnDisabledWhenSettingOn(): void {
 		$this->mockExternalValidationEnabled(true);
 
-		$this->config
+		$this->config->expects($this->atLeastOnce())
 			->method('getSystemValue')
 			->with('trusted_domains', [])
 			->willReturn([]);
@@ -272,7 +272,7 @@ final class CrlRevocationCheckerTest extends TestCase {
 			->with(CrlValidationPolicy::KEY, 'requester')
 			->willReturn($resolved);
 
-		$this->config
+		$this->config->expects($this->atLeastOnce())
 			->method('getSystemValue')
 			->with('trusted_domains', [])
 			->willReturn([]);
@@ -287,7 +287,7 @@ final class CrlRevocationCheckerTest extends TestCase {
 		$this->mockExternalValidationEnabled(false);
 
 		// Make the domain trusted so isLocalCrlUrl returns true for this host.
-		$this->config
+		$this->config->expects($this->atLeastOnce())
 			->method('getSystemValue')
 			->with('trusted_domains', [])
 			->willReturn(['cloud.example.com']);

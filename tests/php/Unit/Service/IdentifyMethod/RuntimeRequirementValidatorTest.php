@@ -376,7 +376,7 @@ final class RuntimeRequirementValidatorTest extends \OCA\Libresign\Tests\Unit\Te
 			IdentifyMethodService::IDENTIFY_SMS => [$this->methodMock($smsEntity)],
 		]);
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getById')
 			->with(999)
 			->willThrowException(new \RuntimeException('file not found'));

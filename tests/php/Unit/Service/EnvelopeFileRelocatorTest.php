@@ -33,7 +33,7 @@ final class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$envelopeFolder = $this->createMock(Folder::class);
 		$envelopeFolder->method('getPath')->willReturn('/user/files/Envelope');
 
-		$this->folderService->method('getCreatableFolderById')->with('u1', 10)->willReturn($envelopeFolder);
+		$this->folderService->expects($this->atLeastOnce())->method('getCreatableFolderById')->with('u1', 10)->willReturn($envelopeFolder);
 
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('u1');
@@ -57,7 +57,7 @@ final class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase
 			->with('doc.pdf', 'content')
 			->willReturn($copiedFile);
 
-		$this->folderService->method('getCreatableFolderById')->with('u1', 10)->willReturn($envelopeFolder);
+		$this->folderService->expects($this->atLeastOnce())->method('getCreatableFolderById')->with('u1', 10)->willReturn($envelopeFolder);
 
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('u1');
@@ -70,7 +70,7 @@ final class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$sourceFile = $this->createMock(\OCP\Files\File::class);
 		$sourceFile->method('getPath')->willReturn('/user/files/doc.pdf');
 
-		$this->folderService->method('getCreatableFolderById')->with('u1', 10)->willReturn(null);
+		$this->folderService->expects($this->atLeastOnce())->method('getCreatableFolderById')->with('u1', 10)->willReturn(null);
 
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('u1');
@@ -87,7 +87,7 @@ final class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$envelopeFolder = $this->createMock(Folder::class);
 		$envelopeFolder->method('getPath')->willReturn('/user/files/Envelope');
 
-		$this->folderService->method('getCreatableFolderById')->with('u1', 10)->willReturn($envelopeFolder);
+		$this->folderService->expects($this->atLeastOnce())->method('getCreatableFolderById')->with('u1', 10)->willReturn($envelopeFolder);
 
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('u1');

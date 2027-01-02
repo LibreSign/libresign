@@ -75,7 +75,7 @@ final class ProgressServiceTest extends TestCase {
 		$sequence = [$initialStatus, $initialStatus, $newStatus];
 		$index = 0;
 
-		$this->statusCacheService
+		$this->statusCacheService->expects($this->atLeastOnce())
 			->method('getStatus')
 			->with($uuid)
 			->willReturnCallback(function () use (&$sequence, &$index): int {
@@ -124,12 +124,12 @@ final class ProgressServiceTest extends TestCase {
 		$childSignRequest->setFileId(100);
 		$childSignRequest->setUuid('child-sign-request-uuid');
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(100, 200)
 			->willReturn([$childSignRequest]);
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getChildrenFiles')
 			->with(100)
 			->willReturn([]);
@@ -145,7 +145,7 @@ final class ProgressServiceTest extends TestCase {
 				return false;
 			});
 
-		$this->statusCacheService
+		$this->statusCacheService->expects($this->atLeastOnce())
 			->method('getStatus')
 			->with('envelope-uuid')
 			->willReturn(FileStatus::SIGNING_IN_PROGRESS->value);
@@ -189,7 +189,7 @@ final class ProgressServiceTest extends TestCase {
 			->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->willReturn([]);
 
-		$this->statusCacheService
+		$this->statusCacheService->expects($this->atLeastOnce())
 			->method('getStatus')
 			->with('envelope-uuid')
 			->willReturn(FileStatus::ABLE_TO_SIGN->value);
@@ -256,7 +256,7 @@ final class ProgressServiceTest extends TestCase {
 		$child1 = $this->createFileEntity(2, 'child1.pdf', FileStatus::DRAFT->value, 1);
 		$child2 = $this->createFileEntity(3, 'child2.pdf', FileStatus::DRAFT->value, 1);
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getChildrenFiles')
 			->with(1)
 			->willReturn([$child1, $child2]);
@@ -281,7 +281,7 @@ final class ProgressServiceTest extends TestCase {
 		$child1 = $this->createFileEntity(2, 'child1.pdf', FileStatus::SIGNED->value, 1);
 		$child2 = $this->createFileEntity(3, 'child2.pdf', FileStatus::SIGNED->value, 1);
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getChildrenFiles')
 			->with(1)
 			->willReturn([$child1, $child2]);
@@ -468,7 +468,7 @@ final class ProgressServiceTest extends TestCase {
 		$signRequest->setMetadata(['libresign_error' => $error]);
 
 		$this->cache->method('get')->willReturn(false);
-		$this->signRequestMapper->method('getByUuidUncached')->with($uuid)->willReturn($signRequest);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByUuidUncached')->with($uuid)->willReturn($signRequest);
 
 		$service = new ProgressService(
 			$this->fileMapper,
@@ -502,7 +502,7 @@ final class ProgressServiceTest extends TestCase {
 		]);
 
 		$this->cache->method('get')->willReturn(false);
-		$this->signRequestMapper->method('getByUuidUncached')->with($uuid)->willReturn($signRequest);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByUuidUncached')->with($uuid)->willReturn($signRequest);
 
 		$service = new ProgressService(
 			$this->fileMapper,
@@ -578,7 +578,7 @@ final class ProgressServiceTest extends TestCase {
 		$child1 = $this->createFileEntity(2, 'child1.pdf', FileStatus::DRAFT->value, 1);
 		$child2 = $this->createFileEntity(3, 'child2.pdf', FileStatus::SIGNING_IN_PROGRESS->value, 1);
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getChildrenFiles')
 			->with(1)
 			->willReturn([$child1, $child2]);
@@ -659,7 +659,7 @@ final class ProgressServiceTest extends TestCase {
 		]);
 
 		$this->cache->method('get')->willReturn(false);
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByUuidUncached')
 			->with($childUuid)
 			->willReturn($signRequestWithMetadata);

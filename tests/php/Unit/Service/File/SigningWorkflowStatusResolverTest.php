@@ -75,7 +75,7 @@ final class SigningWorkflowStatusResolverTest extends TestCase {
 
 		$idDocs = new IdDocs();
 		$idDocs->setSignRequestId(10);
-		$this->idDocsMapper
+		$this->idDocsMapper->expects($this->atLeastOnce())
 			->method('getByFileId')
 			->with(1)
 			->willReturn($idDocs);

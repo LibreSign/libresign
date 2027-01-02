@@ -46,9 +46,9 @@ final class IdDocApprovalGuardTest extends TestCase {
 			$doc->setRejectedAt(new \DateTime('2026-11-30T12:00:00Z'));
 		}
 		$docs = $this->createMock(IdDocsMapper::class);
-		$docs->method('getByFileId')->with(12)->willReturnOnConsecutiveCalls(new IdDocs(), $doc);
+		$docs->expects($this->atLeastOnce())->method('getByFileId')->with(12)->willReturnOnConsecutiveCalls(new IdDocs(), $doc);
 		$files = $this->createMock(FileMapper::class);
-		$files->method('lockForIdDocDecision')->with(12)->willReturn($this->file($status));
+		$files->expects($this->atLeastOnce())->method('lockForIdDocDecision')->with(12)->willReturn($this->file($status));
 		$statuses = $this->createMock(FileStatusService::class);
 		$statuses->expects($this->never())->method('updateForQueuedJob');
 		$db = $this->createMock(IDBConnection::class);
@@ -83,7 +83,7 @@ final class IdDocApprovalGuardTest extends TestCase {
 		$docs->method('getByFileId')->willReturn(new IdDocs());
 		$stored = $this->file(FileStatus::PARTIAL_SIGNED->value);
 		$files = $this->createMock(FileMapper::class);
-		$files->method('lockForIdDocDecision')->with(12)->willReturn($stored);
+		$files->expects($this->atLeastOnce())->method('lockForIdDocDecision')->with(12)->willReturn($stored);
 		$statuses = $this->createMock(FileStatusService::class);
 		$observed = [];
 		$statuses->expects($this->exactly(2))->method('updateForQueuedJob')->willReturnCallback(static function (File $file) use (&$observed): File {
@@ -120,7 +120,7 @@ final class IdDocApprovalGuardTest extends TestCase {
 		if (!$ownsAttempt) {
 			$current->setMetadata(['async_signing_attempt' => ['jobId' => 'job-2', 'phase' => 'running']]);
 		}
-		$requests->method('getByIdUncached')->with(20)->willReturn($current);
+		$requests->expects($this->atLeastOnce())->method('getByIdUncached')->with(20)->willReturn($current);
 		$requests->expects($ownsAttempt ? $this->once() : $this->never())->method('updateWithoutCache');
 		$guard = $this->guard($docs, $files, $statuses, $this->createStub(IDBConnection::class), $requests);
 		$stale = $this->file(FileStatus::ABLE_TO_SIGN->value);

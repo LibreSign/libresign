@@ -132,7 +132,7 @@ final class SignFileControllerTest extends TestCase {
 		// The uploader's sign request is never used to pick where the code goes.
 		$this->signRequestMapper->expects($this->never())
 			->method('getBySignerUuidAndUserId');
-		$this->signFileService->method('getFile')->with(10)->willReturn($idDoc);
+		$this->signFileService->expects($this->atLeastOnce())->method('getFile')->with(10)->willReturn($idDoc);
 		$this->signFileService->expects($this->once())
 			->method('requestCode')
 			->with($approverSignRequest, 'account', 'emailToken');
@@ -160,7 +160,7 @@ final class SignFileControllerTest extends TestCase {
 			->willReturn($signRequest);
 		$this->signFileService->expects($this->never())->method('getFileByUuid');
 		$this->signFileService->expects($this->never())->method('getSignRequestToSign');
-		$this->signFileService->method('getFile')->with(3)->willReturn($file);
+		$this->signFileService->expects($this->atLeastOnce())->method('getFile')->with(3)->willReturn($file);
 		$this->signFileService->expects($this->once())
 			->method('requestCode')
 			->with($signRequest, 'email', 'emailToken');
@@ -205,12 +205,12 @@ final class SignFileControllerTest extends TestCase {
 		$file = new FileEntity();
 		$file->setId(3);
 
-		$this->signRequestMapper
+		$this->signRequestMapper->expects($this->atLeastOnce())
 			->method('getByFileIdAndUserId')
 			->with(3)
 			->willReturn($signRequest);
 
-		$this->signFileService
+		$this->signFileService->expects($this->atLeastOnce())
 			->method('getFile')
 			->with(3)
 			->willReturn($file);

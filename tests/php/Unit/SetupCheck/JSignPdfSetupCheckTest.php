@@ -97,7 +97,7 @@ final class JSignPdfSetupCheckTest extends TestCase {
 
 	public function testRunNoPathConfigured(): void {
 		$this->mockTranslation();
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('libresign', 'jsignpdf_path')
 			->willReturn('');
 
@@ -112,7 +112,7 @@ final class JSignPdfSetupCheckTest extends TestCase {
 		$this->mockTranslation();
 		$this->appConfig->method('getValueString')
 			->willReturn('/fake/path/jsignpdf.jar');
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(false);
 

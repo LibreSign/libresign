@@ -255,7 +255,7 @@ final class MailNotifyListenerTest extends TestCase {
 	}
 
 	public function testExternalEmailSignerReceivesCancellation(): void {
-		$this->userManager->method('getByEmail')->with('carol@example.org')->willReturn([]);
+		$this->userManager->expects($this->atLeastOnce())->method('getByEmail')->with('carol@example.org')->willReturn([]);
 
 		$this->listener->handle($this->cancellation('email', 'carol@example.org'));
 

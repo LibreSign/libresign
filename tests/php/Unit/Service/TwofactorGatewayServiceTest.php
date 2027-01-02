@@ -32,8 +32,8 @@ final class TwofactorGatewayServiceTest extends TestCase {
 	}
 
 	public function testEnsureAvailableThrowsWhenFactoryServiceIsMissing(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
-		$this->container->method('get')
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willThrowException(new class extends \Exception implements NotFoundExceptionInterface {
 			});
@@ -45,7 +45,7 @@ final class TwofactorGatewayServiceTest extends TestCase {
 	}
 
 	public function testIsGatewayCompleteReturnsFalseWhenAppIsDisabled(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(false);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(false);
 		$this->container->expects($this->never())->method('get');
 
 		self::assertFalse($this->createService()->isGatewayComplete('sms'));
@@ -53,9 +53,9 @@ final class TwofactorGatewayServiceTest extends TestCase {
 
 	#[DataProvider('providerGatewayCompleteness')]
 	public function testIsGatewayCompleteReturnsGatewayStatus(bool $gatewayComplete): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$this->logger->expects($this->never())->method('warning');
-		$this->container->method('get')
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willReturn(new TwofactorGatewayIntegrationStub($gatewayComplete));
 
@@ -70,7 +70,7 @@ final class TwofactorGatewayServiceTest extends TestCase {
 	}
 
 	public function testIsGatewayCompleteReturnsFalseWhenIntegrationContractChanges(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$this->logger->expects($this->once())
 			->method('warning')
 			->with(
@@ -81,7 +81,7 @@ final class TwofactorGatewayServiceTest extends TestCase {
 					return true;
 				})
 			);
-		$this->container->method('get')
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willReturn(new class {
 				public function ensureAvailable(string $gatewayName): void {
@@ -110,7 +110,7 @@ final class TwofactorGatewayServiceTest extends TestCase {
 
 	#[DataProvider('providerGatewayIntegrationException')]
 	public function testIsGatewayCompleteReturnsFalseWhenIntegrationThrowsException(\Exception $exception): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$this->logger->expects($this->once())
 			->method('warning')
 			->with(
@@ -121,7 +121,7 @@ final class TwofactorGatewayServiceTest extends TestCase {
 					&& count($context) === 1
 				)
 			);
-		$this->container->method('get')
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willReturn(new class($exception) {
 				public function __construct(
@@ -145,7 +145,7 @@ final class TwofactorGatewayServiceTest extends TestCase {
 	}
 
 	public function testIsGatewayCompleteReturnsFalseWhenIntegrationServiceResolutionThrowsException(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$exception = new \RuntimeException('integration service resolution failed');
 		$this->logger->expects($this->once())
 			->method('warning')
@@ -157,7 +157,7 @@ final class TwofactorGatewayServiceTest extends TestCase {
 					&& count($context) === 1
 				)
 			);
-		$this->container->method('get')
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willThrowException($exception);
 
@@ -165,9 +165,9 @@ final class TwofactorGatewayServiceTest extends TestCase {
 	}
 
 	public function testSendForwardsIdentifierAndMessage(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$integrationService = new TwofactorGatewayIntegrationStub(true);
-		$this->container->method('get')
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willReturn($integrationService);
 

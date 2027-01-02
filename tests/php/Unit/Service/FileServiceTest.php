@@ -232,7 +232,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testGetNodeFromDataWithNodeId(): void {
 		$node = $this->createStub(\OCP\Files\File::class);
 		$this->folderService->method('getUserId')->willReturn('testuser');
-		$this->folderService->method('getFileByNodeId')->with(35523)->willReturn($node);
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(35523)->willReturn($node);
 
 		$userManager = $this->createMock(\OCP\IUser::class);
 		$userManager->method('getUID')->willReturn('testuser');
@@ -322,8 +322,8 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($rejected) {
 			$doc->setRejectedAt(new \DateTime('2026-11-30T12:00:00Z'));
 		}
-		$this->fileMapper->method('lockForIdDocDecision')->with(1)->willReturn($file);
-		$this->idDocsMapper->method('getByFileId')->with(1)->willReturn($doc);
+		$this->fileMapper->expects($this->atLeastOnce())->method('lockForIdDocDecision')->with(1)->willReturn($file);
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByFileId')->with(1)->willReturn($doc);
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->fileMapper->expects($this->never())->method('delete');
 		$this->idDocsMapper->expects($this->never())->method('deleteByFileId');
@@ -400,9 +400,9 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$child = new \OCA\Libresign\Db\File();
 		$child->setId(2);
 		$child->setParentFileId(1);
-		$this->fileMapper->method('lockForIdDocDecision')->with(2)->willReturn($child);
+		$this->fileMapper->expects($this->atLeastOnce())->method('lockForIdDocDecision')->with(2)->willReturn($child);
 		$this->fileMapper->method('getById')->with(1)->willReturn(clone $envelope);
-		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByIdForUpdate')->with(1)->willReturn($envelope);
 		$this->fileMapper->expects($this->never())->method('update');
 		$this->fileMapper->expects($this->once())->method('updateWithoutCache')
 			->with($this->callback(static function (Entity $file): bool {
@@ -451,7 +451,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$second->setParentFileId(1);
 		$second->setNodeId(30);
 		$this->fileMapper->expects($this->atLeast(3))->method('lockForIdDocDecision')->willReturnMap([[1, $envelope], [2, $first], [3, $second]]);
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$first, $second]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(1)->willReturn([$first, $second]);
 		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
 		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($envelope);
 		$parentFolder = $this->createMock(\OCP\Files\Folder::class);
@@ -684,7 +684,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = new \OCA\Libresign\Db\SignRequest();
 		$signRequest->setId(10);
 		$signRequest->setFileId(1);
-		$this->signRequestMapper->method('getByMultipleFileId')->with([1])->willReturn([$signRequest]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByMultipleFileId')->with([1])->willReturn([$signRequest]);
 		$element = new \OCA\Libresign\Db\FileElement();
 		$element->setFileId(1);
 		$element->setSignRequestId(10);
@@ -749,15 +749,15 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$fileElement->setLly(350);
 		$fileElement->setMetadata([]);
 
-		$this->fileMapper->method('getChildrenFiles')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')
 			->with(10)
 			->willReturn([$childFile]);
 
-		$this->signRequestMapper->method('getByMultipleFileId')
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByMultipleFileId')
 			->with([10, 20])
 			->willReturn([$childSignRequest]);
 
-		$this->signRequestMapper->method('getVisibleElementsFromSigners')
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getVisibleElementsFromSigners')
 			->with([$childSignRequest])
 			->willReturn([200 => [$fileElement]]);
 
@@ -818,7 +818,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->fileMapper->method('getTextOfStatus')->willReturn('Status text');
 		$this->fileMapper->method('getChildrenFiles')->willReturn([]);
-		$this->userManager->method('get')->with('creator-user')->willReturn($creator);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('creator-user')->willReturn($creator);
 		$this->urlGenerator->method('linkToRoute')->willReturnCallback(static fn (string $route, array $params): string => sprintf('%s:%s', $route, $params['uuid']));
 		$this->signersLoader->expects($this->once())
 			->method('loadLibreSignSigners')
@@ -855,7 +855,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$envelope->setId(10);
 			$envelope->setNodeType('envelope');
 			$file->setParentFileId(10);
-			$this->envelopeService->method('getEnvelopeByFileId')->with(1)->willReturn($envelope);
+			$this->envelopeService->expects($this->atLeastOnce())->method('getEnvelopeByFileId')->with(1)->willReturn($envelope);
 		}
 
 		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
@@ -920,7 +920,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$envelope->setNodeType('envelope');
 		$envelope->setMetadata(self::observerProfileSnapshot(false));
 		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
-		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(10)->willReturn($envelope);
 
 		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
 
@@ -935,7 +935,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$envelope->setNodeType('envelope');
 		$envelope->setMetadata(self::observerProfileSnapshot(true));
 		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
-		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(10)->willReturn($envelope);
 
 		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
 
@@ -949,7 +949,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$envelope->setId(10);
 		$envelope->setNodeType('envelope');
 		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
-		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(10)->willReturn($envelope);
 		$this->fileMapper->method('getChildrenFiles')->willReturn([]);
 
 		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();

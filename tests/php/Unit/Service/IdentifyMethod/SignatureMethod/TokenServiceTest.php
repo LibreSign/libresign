@@ -45,7 +45,7 @@ final class TokenServiceTest extends TestCase {
 	}
 
 	public function testSendCodeByGatewayThrowsWhenGatewayAppIsNotEnabled(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(false);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(false);
 		$this->container->expects($this->never())
 			->method('get');
 		$this->secureRandom->expects($this->never())
@@ -58,8 +58,8 @@ final class TokenServiceTest extends TestCase {
 	}
 
 	public function testSendCodeByGatewayThrowsWhenGatewayIsIncomplete(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
-		$this->container->method('get')
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willReturn(new TokenServiceGatewayIntegrationStub(false));
 		$this->secureRandom->expects($this->never())
@@ -76,9 +76,9 @@ final class TokenServiceTest extends TestCase {
 	}
 
 	public function testSendCodeByGatewayUsesGatewayServiceAndReturnsHashedCode(): void {
-		$this->appManager->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$integrationService = new TokenServiceGatewayIntegrationStub(true);
-		$this->container->method('get')
+		$this->container->expects($this->atLeastOnce())->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')
 			->willReturn($integrationService);
 		$this->secureRandom->expects($this->once())

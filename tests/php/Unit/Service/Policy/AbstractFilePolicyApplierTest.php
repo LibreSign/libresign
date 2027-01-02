@@ -227,7 +227,7 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 			$envelope->setNodeType('envelope');
 			$envelope->setMetadata($envelopeMetadata);
 			$file->setParentFileId(1);
-			$this->fileMapper->method('findEnvelope')->with($file)->willReturn($envelope);
+			$this->fileMapper->expects($this->atLeastOnce())->method('findEnvelope')->with($file)->willReturn($envelope);
 		}
 		$this->fileMapper->expects($this->never())->method('update');
 		$this->fileService->expects($this->never())->method('update');
@@ -264,7 +264,7 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 		$envelope->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$envelope->setMetadata([]);
 
-		$this->fileMapper->method('findEnvelope')->with($file)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('findEnvelope')->with($file)->willReturn($envelope);
 		$this->fileMapper->expects($this->never())->method('update');
 		$this->fileService->expects($this->never())->method('update');
 
@@ -273,7 +273,7 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 	}
 
 	public function testOnlyAPolicyStoredOnTheRequestCanBeFrozen(): void {
-		$this->policyService->method('getRequestLifecycle')->with('runtime_policy')->willReturn(PolicySpec::LIFECYCLE_RUNTIME);
+		$this->policyService->expects($this->atLeastOnce())->method('getRequestLifecycle')->with('runtime_policy')->willReturn(PolicySpec::LIFECYCLE_RUNTIME);
 
 		$this->expectException(\LogicException::class);
 
@@ -304,7 +304,7 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
 		$file = new FileEntity();
 		$this->addToEnvelope($this->fileMapper, $file, []);
-		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(10)->willReturn([
 			// The mapper lists the documents by id.
 			$this->createChild(5, []),
 			$this->createChild(6, ['snapshot_policy' => ['effectiveValue' => 'oldest', 'sourceScope' => 'group']]),
@@ -325,7 +325,7 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 		$this->addToEnvelope($this->fileMapper, $file, [
 			'first_policy' => ['effectiveValue' => 'from envelope', 'sourceScope' => 'request'],
 		]);
-		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(10)->willReturn([
 			$this->createChild(5, [
 				'first_policy' => ['effectiveValue' => 'from document', 'sourceScope' => 'system'],
 				'second_policy' => ['effectiveValue' => 'second from document', 'sourceScope' => 'system'],
@@ -391,7 +391,7 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 	}
 
 	public function testOnlyAPolicyStoredOnTheRequestCanBeInherited(): void {
-		$this->policyService->method('getRequestLifecycle')->with('runtime_policy')->willReturn(PolicySpec::LIFECYCLE_RUNTIME);
+		$this->policyService->expects($this->atLeastOnce())->method('getRequestLifecycle')->with('runtime_policy')->willReturn(PolicySpec::LIFECYCLE_RUNTIME);
 
 		$this->expectException(\LogicException::class);
 

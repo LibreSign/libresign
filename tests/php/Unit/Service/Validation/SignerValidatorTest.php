@@ -392,7 +392,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$resolvedPolicy = (new ResolvedPolicy())->setEffectiveValue(false);
 		$this->policyService = $this->createMock(PolicyService::class);
-		$this->policyService->method('resolve')->with(ObserverProfilePolicy::KEY)->willReturn($resolvedPolicy);
+		$this->policyService->expects($this->atLeastOnce())->method('resolve')->with(ObserverProfilePolicy::KEY)->willReturn($resolvedPolicy);
 		$this->observerProfilePolicyService = new ObserverProfilePolicyService($this->policyService);
 		$this->rebuildValidator();
 

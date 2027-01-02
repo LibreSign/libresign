@@ -52,7 +52,7 @@ final class TemplateLoaderTest extends TestCase {
 		$this->certificateEngineFactory
 			->method('getEngine')
 			->willReturn($engine);
-		$this->appManager
+		$this->appManager->expects($this->atLeastOnce())
 			->method('isEnabledForUser')
 			->with('libresign')
 			->willReturn(true);
@@ -95,7 +95,7 @@ final class TemplateLoaderTest extends TestCase {
 			->method('addStyle')
 			->with(Application::APP_ID, 'libresign-tab');
 
-		$this->accountService->method('getConfig')->with($user)->willReturn(['skip_direct_sign_confirmation' => true]);
+		$this->accountService->expects($this->atLeastOnce())->method('getConfig')->with($user)->willReturn(['skip_direct_sign_confirmation' => true]);
 
 		$capturedState = [];
 		$this->initialState
@@ -141,7 +141,7 @@ final class TemplateLoaderTest extends TestCase {
 		$this->certificateEngineFactory
 			->method('getEngine')
 			->willReturn($engine);
-		$this->appManager
+		$this->appManager->expects($this->atLeastOnce())
 			->method('isEnabledForUser')
 			->with('libresign')
 			->willReturn(true);
@@ -224,7 +224,7 @@ final class TemplateLoaderTest extends TestCase {
 	 * bleed into other Nextcloud apps (e.g. Notes, Markdown).
 	 */
 	public function testHandleDoesNotRegisterIconsStyleSeparately(): void {
-		$this->appManager
+		$this->appManager->expects($this->atLeastOnce())
 			->method('isEnabledForUser')
 			->with('libresign')
 			->willReturn(true);
@@ -266,7 +266,7 @@ final class TemplateLoaderTest extends TestCase {
 	}
 
 	public function testHandleRegistersFilesInitScriptWhenCertificateIsReady(): void {
-		$this->appManager
+		$this->appManager->expects($this->atLeastOnce())
 			->method('isEnabledForUser')
 			->with('libresign')
 			->willReturn(true);

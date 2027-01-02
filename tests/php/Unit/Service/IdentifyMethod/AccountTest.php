@@ -60,9 +60,9 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$entity->setIdentifierValue('nonexistent_user');
 
 		// Mock userManager to return null for get()/getByEmail()/search()
-		$this->userManager->method('get')->with('nonexistent_user')->willReturn(null);
-		$this->userManager->method('getByEmail')->with('nonexistent_user')->willReturn([]);
-		$this->userManager->method('search')->with('nonexistent_user')->willReturn([]);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('nonexistent_user')->willReturn(null);
+		$this->userManager->expects($this->atLeastOnce())->method('getByEmail')->with('nonexistent_user')->willReturn([]);
+		$this->userManager->expects($this->atLeastOnce())->method('search')->with('nonexistent_user')->willReturn([]);
 
 		$account = $this->getClass();
 		$account->setEntity($entity);
@@ -82,8 +82,8 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$second = $this->createMock(IUser::class);
 		$second->method('getUID')->willReturn('signer2');
 
-		$this->userManager->method('get')->with('shared@example.com')->willReturn(null);
-		$this->userManager->method('getByEmail')->with('shared@example.com')->willReturn([$first, $second]);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('shared@example.com')->willReturn(null);
+		$this->userManager->expects($this->atLeastOnce())->method('getByEmail')->with('shared@example.com')->willReturn([$first, $second]);
 
 		$account = $this->getClass();
 		$account->setEntity($entity);
@@ -120,7 +120,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		string $candidateId,
 		bool $expected,
 	): void {
-		$this->userManager->method('get')->with($identifier)
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with($identifier)
 			->willReturn($accountId === null ? null : $this->userWithId($accountId));
 		$this->userManager->method('getByEmail')->with($identifier)
 			->willReturn(array_map($this->userWithId(...), $accountIdsWithEmail));
@@ -168,9 +168,9 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$caseVariant = $this->createMock(IUser::class);
 		$caseVariant->method('getUID')->willReturn('alice');
 
-		$this->userManager->method('get')->with('Alice')->willReturn(null);
-		$this->userManager->method('getByEmail')->with('Alice')->willReturn([]);
-		$this->userManager->method('search')->with('Alice')->willReturn([$caseVariant]);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('Alice')->willReturn(null);
+		$this->userManager->expects($this->atLeastOnce())->method('getByEmail')->with('Alice')->willReturn([]);
+		$this->userManager->expects($this->atLeastOnce())->method('search')->with('Alice')->willReturn([$caseVariant]);
 
 		$account = $this->getClass();
 		$account->setEntity($entity);
@@ -214,7 +214,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user->method('getEMailAddress')->willReturn($userEmail);
 
 		// Mock userManager to return user directly (found by username/id)
-		$this->userManager->method('get')->with('valid_user')->willReturn($user);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('valid_user')->willReturn($user);
 		$this->userManager->method('getByEmail')->willReturn([]);
 
 		$signatureMethod = $this->createSignatureMethod(ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN, true);
@@ -264,7 +264,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user->method('getEMailAddress')->willReturn('user@example.com');
 
 		// Mock userManager to return user directly (found by username/id)
-		$this->userManager->method('get')->with('valid_user')->willReturn($user);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('valid_user')->willReturn($user);
 		$this->userManager->method('getByEmail')->willReturn([]);
 
 		$signatureMethodMocks = [];

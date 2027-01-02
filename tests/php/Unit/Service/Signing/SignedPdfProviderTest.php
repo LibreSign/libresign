@@ -24,7 +24,7 @@ final class SignedPdfProviderTest extends TestCase {
 	public function testReturnsThePersistedSignedPdfToItsOwner(): void {
 		$file = $this->signedDocument();
 		$mapper = $this->createMock(FileMapper::class);
-		$mapper->method('getById')->with(25)->willReturn($file);
+		$mapper->expects($this->atLeastOnce())->method('getById')->with(25)->willReturn($file);
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('admin');
 		$node = $this->createMock(FileNode::class);

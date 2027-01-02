@@ -229,7 +229,7 @@ final class FileListServiceTest extends TestCase {
 			$document->setStatus(0);
 			$document->setParentFileId(50);
 		}
-		$this->fileMapper->method('getById')->with(50)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(50)->willReturn($envelope);
 		$this->appConfig->method('getValueInt')->willReturn(100);
 		$this->signRequestMapper->method('getFilesAssociatedFilesWithMe')->willReturn([
 			'data' => $documents,
@@ -301,7 +301,7 @@ final class FileListServiceTest extends TestCase {
 		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([]);
 		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
 
-		$this->fileMapper->method('getTextOfStatus')->with(0)->willReturn('Draft');
+		$this->fileMapper->expects($this->atLeastOnce())->method('getTextOfStatus')->with(0)->willReturn('Draft');
 
 		$service = $this->getService();
 		$result = $service->formatSingleFile($this->user, $file);
@@ -341,7 +341,7 @@ final class FileListServiceTest extends TestCase {
 		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
 
-		$this->fileMapper->method('getTextOfStatus')->with(0)->willReturn('Draft');
+		$this->fileMapper->expects($this->atLeastOnce())->method('getTextOfStatus')->with(0)->willReturn('Draft');
 
 		$service = $this->getService();
 		$result = $service->formatSingleFile($this->user, $file);
@@ -364,7 +364,7 @@ final class FileListServiceTest extends TestCase {
 		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
 
-		$this->fileMapper->method('getTextOfStatus')->with(0)->willReturn('Draft');
+		$this->fileMapper->expects($this->atLeastOnce())->method('getTextOfStatus')->with(0)->willReturn('Draft');
 
 		$service = $this->getService();
 
@@ -626,7 +626,7 @@ final class FileListServiceTest extends TestCase {
 		$mockUser = $this->createMock(IUser::class);
 		$mockUser->method('getDisplayName')->willReturn('Creator Name');
 
-		$this->userManager->method('get')->with('creator-user')->willReturn($mockUser);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('creator-user')->willReturn($mockUser);
 
 		$this->signRequestMapper->method('getByMultipleFileId')->willReturn([]);
 		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([]);
@@ -781,7 +781,7 @@ final class FileListServiceTest extends TestCase {
 
 		$fileNode = $this->createMock(NodeFile::class);
 		$fileNode->method('getSize')->willReturn(4096);
-		$this->folderService->method('getReadableNodeById')->with('creator123', 100)->willReturn($fileNode);
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')->with('creator123', 100)->willReturn($fileNode);
 
 		$service = $this->getService();
 		$result = $service->formatSingleFile($this->user, $file);
@@ -951,8 +951,8 @@ final class FileListServiceTest extends TestCase {
 		$childA = self::createFileEntity(2, 'file', 'child-a.pdf');
 		$childB = self::createFileEntity(3, 'file', 'child-b.pdf');
 
-		$this->signRequestMapper->method('getByFileId')->with(1)->willReturn([]);
-		$this->signRequestMapper->method('getByMultipleFileId')->with([2, 3])->willReturn([]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByFileId')->with(1)->willReturn([]);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByMultipleFileId')->with([2, 3])->willReturn([]);
 		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([]);
 		$this->fileMapper->method('getTextOfStatus')->willReturn('Draft');
 

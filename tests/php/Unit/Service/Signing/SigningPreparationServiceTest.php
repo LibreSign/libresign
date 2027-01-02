@@ -39,7 +39,7 @@ final class SigningPreparationServiceTest extends TestCase {
 		$credentials = $this->createMock(SignerValidator::class);
 		$credentials->expects(self::once())->method('validateCredentials')->with($signRequest, $method, '', $token);
 		$identify = $this->createMock(IdentifyMethodService::class);
-		$identify->method('getUserIdentifier')->with(44)->willReturn('account:signer');
+		$identify->expects($this->atLeastOnce())->method('getUserIdentifier')->with(44)->willReturn('account:signer');
 		$metadata = $this->createMock(SigningMetadataProvider::class);
 		$metadata->expects(self::once())->method('collect')->with($file, $signRequest, [])->willReturn(['request' => true]);
 		$signing = $this->createMock(SignFileService::class);

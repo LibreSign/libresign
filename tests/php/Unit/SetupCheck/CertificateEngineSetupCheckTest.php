@@ -151,7 +151,7 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 
 		$this->certificateEngineFactory->method('getEngine')->willReturn($engine);
 
-		$this->l10n->method('t')
+		$this->l10n->expects($this->atLeastOnce())->method('t')
 			->with('Certificate engine is configured correctly')
 			->willReturn('Certificate engine is configured correctly');
 

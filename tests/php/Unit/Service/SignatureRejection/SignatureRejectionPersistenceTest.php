@@ -78,7 +78,7 @@ final class SignatureRejectionPersistenceTest extends TestCase {
 		$document = $this->file(parentFileId: 1);
 		$signer = $this->signer();
 		$envelope = $this->envelope(FileStatus::PARTIAL_SIGNED->value);
-		$this->files->method('getById')->with(1)->willReturn($envelope);
+		$this->files->expects($this->atLeastOnce())->method('getById')->with(1)->willReturn($envelope);
 		$this->workflow->method('collectSignRequestsToReject')->willReturn([$signer]);
 		$this->db->method('commit')->willReturnCallback(
 			static function () use ($envelope): void {
@@ -94,7 +94,7 @@ final class SignatureRejectionPersistenceTest extends TestCase {
 
 	public function testMissingEnvelopeIsDetectedBeforeAnyWrites(): void {
 		$document = $this->file(parentFileId: 1);
-		$this->files->method('getById')->with(1)
+		$this->files->expects($this->atLeastOnce())->method('getById')->with(1)
 			->willThrowException(new DoesNotExistException('missing'));
 		$this->db->expects($this->never())->method('beginTransaction');
 		$this->expectException(DoesNotExistException::class);

@@ -85,7 +85,7 @@ final class JavaSetupCheckTest extends TestCase {
 
 	public function testJavaNotInstalled(): void {
 		$this->javaHelper->method('getJavaPath')->willReturn('');
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 
 		$this->l10n
 			->method('t')
@@ -101,7 +101,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaBinaryNotFound(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = false;
 
 		$this->l10n
@@ -129,7 +129,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaVersionBuildMustMatchThePinnedRelease(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 		$wrongBuild = explode('+', InstallService::JAVA_URL_PATH_NAME)[0] . '+9999';
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
@@ -147,7 +147,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaVersionInvalid(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
 			'output' => ['openjdk version "11.0.18"'],
@@ -176,7 +176,7 @@ final class JavaSetupCheckTest extends TestCase {
 		$this->operatingSystem->expects($this->never())
 			->method('getSELinuxStatus');
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
 			'output' => self::javaVersionOutput(),
@@ -204,11 +204,11 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaVerifyResourceIntegrityFails(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$verifyResult = ['HASH_FILE_ERROR' => true];
-		$this->signSetupService->method('verify')
+		$this->signSetupService->expects($this->atLeastOnce())->method('verify')
 			->with($this->anything(), 'java')
 			->willReturn($verifyResult);
 
@@ -216,7 +216,7 @@ final class JavaSetupCheckTest extends TestCase {
 			->method('error')
 			->with('Unable to verify binary integrity', ['result' => $verifyResult]);
 
-		$this->appManager->method('isEnabledForUser')->with('logreader')->willReturn(false);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForUser')->with('logreader')->willReturn(false);
 
 		$this->l10n
 			->method('t')
@@ -232,7 +232,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaExecutionFails(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$this->signSetupService->method('verify')->willReturn([]);
@@ -256,7 +256,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaEmptyOutput(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$this->signSetupService->method('verify')->willReturn([]);
@@ -358,7 +358,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaEncodingNotFound(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$this->signSetupService->method('verify')->willReturn([]);
@@ -387,7 +387,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testJavaEncodingNonUtf8(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$this->signSetupService->method('verify')->willReturn([]);
@@ -427,11 +427,11 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testVerifyResourceIntegritySignatureDataNotFoundWithoutDebug(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$verifyResult = ['SIGNATURE_DATA_NOT_FOUND' => true];
-		$this->signSetupService->method('verify')
+		$this->signSetupService->expects($this->atLeastOnce())->method('verify')
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
@@ -448,11 +448,11 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testVerifyResourceIntegrityEmptySignatureDataWithoutDebug(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$verifyResult = ['EMPTY_SIGNATURE_DATA' => true];
-		$this->signSetupService->method('verify')
+		$this->signSetupService->expects($this->atLeastOnce())->method('verify')
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
@@ -468,11 +468,11 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testVerifyResourceIntegritySignatureDataNotFoundWithDebug(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(true);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(true);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$verifyResult = ['SIGNATURE_DATA_NOT_FOUND' => true];
-		$this->signSetupService->method('verify')
+		$this->signSetupService->expects($this->atLeastOnce())->method('verify')
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
@@ -496,7 +496,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testDebugModeUsesProductionSignatureWhenValid(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(true);
 
@@ -526,7 +526,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testDebugModeFallsBackToLocalCertificate(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(true);
 
@@ -563,7 +563,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testDebugModeDoesNotFallbackForInvalidHash(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(true);
 
@@ -594,7 +594,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testDebugModeReturnsLocalIntegrityFailureAfterFallback(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn(true);
 
@@ -631,7 +631,7 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testVerifyResourceIntegrityHashFileErrorWithDebug(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(true);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(true);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$verifyResult = ['HASH_FILE_ERROR' => true];
@@ -661,17 +661,17 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testVerifyResourceIntegrityHashFileErrorWithoutDebugWithLogReader(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$verifyResult = ['HASH_FILE_ERROR' => true];
-		$this->signSetupService->method('verify')
+		$this->signSetupService->expects($this->atLeastOnce())->method('verify')
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->appManager->method('isEnabledForUser')->with('logreader')->willReturn(true);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForUser')->with('logreader')->willReturn(true);
 
-		$this->urlGenerator->method('linkToRouteAbsolute')
+		$this->urlGenerator->expects($this->atLeastOnce())->method('linkToRouteAbsolute')
 			->with('settings.adminsettings.form', ['section' => 'logging'])
 			->willReturn('https://example.com/settings/logging');
 
@@ -692,15 +692,15 @@ final class JavaSetupCheckTest extends TestCase {
 	public function testVerifyResourceIntegrityHashFileErrorWithoutDebugAndNoLogReader(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
-		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		$this->systemConfig->expects($this->atLeastOnce())->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 
 		$verifyResult = ['HASH_FILE_ERROR' => true];
-		$this->signSetupService->method('verify')
+		$this->signSetupService->expects($this->atLeastOnce())->method('verify')
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->appManager->method('isEnabledForUser')->with('logreader')->willReturn(false);
+		$this->appManager->expects($this->atLeastOnce())->method('isEnabledForUser')->with('logreader')->willReturn(false);
 
 		$this->logger->expects($this->once())
 			->method('error')

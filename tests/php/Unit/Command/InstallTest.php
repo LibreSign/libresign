@@ -103,7 +103,7 @@ final class InstallTest extends TestCase {
 			->willReturnCallback(static function (string $resource) use (&$installed): void {
 				$installed[] = $resource;
 			});
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with(Application::APP_ID, 'certificate_engine', 'openssl')
 			->willReturn('cfssl');
 
@@ -179,7 +179,7 @@ final class InstallTest extends TestCase {
 			->with('java');
 
 		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValue')
+		$config->expects($this->atLeastOnce())->method('getSystemValue')
 			->with('debug', false)
 			->willReturn(true);
 

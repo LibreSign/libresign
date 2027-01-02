@@ -82,12 +82,12 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$idDocs->setFileId($fileId);
 
 		if ($idDocExists) {
-			$this->idDocsMapper
+			$this->idDocsMapper->expects($this->atLeastOnce())
 				->method('getByFileId')
 				->with($fileId)
 				->willReturn($idDocs);
 		} else {
-			$this->idDocsMapper
+			$this->idDocsMapper->expects($this->atLeastOnce())
 				->method('getByFileId')
 				->with($fileId)
 				->willThrowException(new DoesNotExistException(''));
@@ -188,9 +188,9 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				],
 			],
 		]);
-		$this->idDocsMapper->method('getByFileId')->with(123)->willReturn($idDoc);
-		$this->signRequestMapper->method('getById')->with(77)->willReturn($signRequest);
-		$this->fileMapper->method('getById')->with(501)->willReturn($file);
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByFileId')->with(123)->willReturn($idDoc);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getById')->with(77)->willReturn($signRequest);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(501)->willReturn($file);
 		$this->policyService->expects($this->never())->method('resolveForUser');
 
 		$this->assertFalse($this->getService()->canApproverSignIdDoc(
@@ -273,8 +273,8 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
-		$this->idDocsMapper->method('getByFileId')->with(123)->willReturn($idDoc);
-		$this->signRequestMapper->method('getById')->with(77)
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByFileId')->with(123)->willReturn($idDoc);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getById')->with(77)
 			->willThrowException(new DoesNotExistException('The original signing request is unavailable'));
 		$this->allowCurrentReviewerPolicy();
 
@@ -286,8 +286,8 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
-		$this->idDocsMapper->method('getByFileId')->with(123)->willReturn($idDoc);
-		$this->signRequestMapper->method('getById')->with(77)
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByFileId')->with(123)->willReturn($idDoc);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getById')->with(77)
 			->willThrowException(new \RuntimeException('Synthetic database lookup failure'));
 		$this->allowCurrentReviewerPolicy();
 
@@ -304,9 +304,9 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setId(77);
 		$signRequest->setFileId(501);
-		$this->idDocsMapper->method('getByFileId')->with(123)->willReturn($idDoc);
-		$this->signRequestMapper->method('getById')->with(77)->willReturn($signRequest);
-		$this->fileMapper->method('getById')->with(501)
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByFileId')->with(123)->willReturn($idDoc);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getById')->with(77)->willReturn($signRequest);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(501)
 			->willThrowException(new DoesNotExistException('Signed file was removed'));
 		$this->allowCurrentReviewerPolicy();
 
@@ -318,7 +318,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		array $identificationDocumentsValue,
 		array $expectedApprovers,
 	): void {
-		$this->policyService
+		$this->policyService->expects($this->atLeastOnce())
 			->method('resolve')
 			->with(IdentificationDocumentsPolicy::KEY)
 			->willReturn(

@@ -53,12 +53,12 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$file = new File();
 
-		$this->signFileService
+		$this->signFileService->expects($this->atLeastOnce())
 			->method('getSignRequestByUuid')
 			->with($uuid)
 			->willReturn($signRequest);
 
-		$this->signFileService
+		$this->signFileService->expects($this->atLeastOnce())
 			->method('getFile')
 			->with(1)
 			->willReturn($file);
@@ -80,22 +80,22 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$idDoc = new IdDocs();
 
-		$this->signFileService
+		$this->signFileService->expects($this->atLeastOnce())
 			->method('getSignRequestByUuid')
 			->with($uuid)
 			->willThrowException(new DoesNotExistException(''));
 
-		$this->signFileService
+		$this->signFileService->expects($this->atLeastOnce())
 			->method('getFileByUuid')
 			->with($uuid)
 			->willReturn($file);
 
-		$this->idDocsMapper
+		$this->idDocsMapper->expects($this->atLeastOnce())
 			->method('getByFileId')
 			->with(1)
 			->willReturn($idDoc);
 
-		$this->idDocsPolicyService
+		$this->idDocsPolicyService->expects($this->atLeastOnce())
 			->method('canApproverSignIdDoc')
 			->with($user, 1, FileStatus::ABLE_TO_SIGN->value)
 			->willReturn(true);
@@ -234,7 +234,7 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$file = new File();
 
-		$this->signFileService
+		$this->signFileService->expects($this->atLeastOnce())
 			->method('getSignRequestByUuid')
 			->with($uuid)
 			->willReturn($signRequest);

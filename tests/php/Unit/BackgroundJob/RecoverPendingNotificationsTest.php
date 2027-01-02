@@ -117,7 +117,7 @@ final class RecoverPendingNotificationsTest extends TestCase {
 		$jobs->expects($this->once())->method('add')->with(DeliverNotification::class, ['id' => 501]);
 		$cursor = 0;
 		$config = $this->createMock(IAppConfig::class);
-		$config->method('getValueInt')->with(Application::APP_ID, 'notification_recovery_last_scanned_id', 0)
+		$config->expects($this->atLeastOnce())->method('getValueInt')->with(Application::APP_ID, 'notification_recovery_last_scanned_id', 0)
 			->willReturnCallback(static function () use (&$cursor): int {
 				return $cursor;
 			});

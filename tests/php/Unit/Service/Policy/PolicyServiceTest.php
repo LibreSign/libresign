@@ -175,7 +175,7 @@ final class PolicyServiceTest extends TestCase {
 			->with($user)
 			->willReturn(['finance']);
 
-		$this->source
+		$this->source->expects($this->atLeastOnce())
 			->method('loadSystemPolicy')
 			->with(DocMdpPolicy::KEY)
 			->willReturn((new PolicyLayer())
@@ -184,7 +184,7 @@ final class PolicyServiceTest extends TestCase {
 				->setAllowChildOverride(true)
 				->setVisibleToChild(true));
 
-		$this->source
+		$this->source->expects($this->atLeastOnce())
 			->method('loadGroupPolicies')
 			->with(DocMdpPolicy::KEY, $this->callback(static function ($context): bool {
 				self::assertSame('john', $context->getUserId());
@@ -460,7 +460,7 @@ final class PolicyServiceTest extends TestCase {
 			->with($targetUser)
 			->willReturn(['finance']);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -792,7 +792,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($admin);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('admin')
 			->willReturn(true);
@@ -947,7 +947,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -988,7 +988,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1025,7 +1025,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1066,7 +1066,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1156,7 +1156,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1239,7 +1239,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1324,7 +1324,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1479,7 +1479,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1546,7 +1546,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1662,7 +1662,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1691,7 +1691,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1746,7 +1746,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1775,7 +1775,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1810,7 +1810,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1849,7 +1849,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1890,7 +1890,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1927,7 +1927,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('group-admin')
 			->willReturn(false);
@@ -1965,7 +1965,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('isAdmin')
 			->with('john')
 			->willReturn(false);
@@ -1975,12 +1975,12 @@ final class PolicyServiceTest extends TestCase {
 			->with($user)
 			->willReturn(false);
 
-		$this->groupManager
+		$this->groupManager->expects($this->atLeastOnce())
 			->method('getUserGroupIds')
 			->with($user)
 			->willReturn([]);
 
-		$this->source
+		$this->source->expects($this->atLeastOnce())
 			->method('loadSystemPolicy')
 			->with(FooterPolicy::KEY)
 			->willReturn((new PolicyLayer())
@@ -2019,7 +2019,7 @@ final class PolicyServiceTest extends TestCase {
 		$this->userSession->method('getUser')->willReturn($user);
 		$this->groupManager->method('isAdmin')->willReturn(false);
 		$this->groupManager->method('getUserGroupIds')->willReturn([]);
-		$this->source->method('loadSystemPolicy')->with(FooterPolicy::KEY)->willReturn(
+		$this->source->expects($this->atLeastOnce())->method('loadSystemPolicy')->with(FooterPolicy::KEY)->willReturn(
 			(new PolicyLayer())
 				->setScope('system')
 				->setValue(FooterPolicyValue::encode(FooterPolicyValue::defaults()))
@@ -2585,7 +2585,7 @@ final class PolicyServiceTest extends TestCase {
 		$admin = $this->createMock(IUser::class);
 		$admin->method('getUID')->willReturn('admin');
 		$this->userSession->method('getUser')->willReturn($admin);
-		$this->groupManager->method('isAdmin')->with('admin')->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('admin')->willReturn(true);
 
 		$this->givenSystemRejectionPolicy(
 			[

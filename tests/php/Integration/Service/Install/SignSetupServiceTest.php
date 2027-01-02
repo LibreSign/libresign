@@ -172,7 +172,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 		// The signature fixture lives in vfsStream, not Nextcloud's real AppData.
 		$rootFolder = $this->createMock(ISimpleFolder::class);
 		$releaseFolder = $this->createMock(ISimpleFolder::class);
-		$rootFolder->method('getFolder')
+		$rootFolder->expects($this->atLeastOnce())->method('getFolder')
 			->with($architecture . '/linux/java/' . self::JAVA_RELEASE_DIR)
 			->willReturn($releaseFolder);
 		$this->dependencyStorage = $this->createMock(DependencyStorage::class);

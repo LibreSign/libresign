@@ -81,9 +81,9 @@ final class NotificationPreferenceResolverTest extends TestCase {
 	#[DataProvider('globalEmailSettings')]
 	public function testGlobalEmailPreferenceUsesActivityAdminSetting(string $value, bool $disabled): void {
 		$this->activitySettingsStore->method('isAvailable')->willReturn(true);
-		$this->activitySettingsStore->method('hasSetting')
+		$this->activitySettingsStore->expects($this->atLeastOnce())->method('hasSetting')
 			->with(SendSignNotificationEvent::FILE_TO_SIGN)->willReturn(true);
-		$this->activitySettingsStore->method('getAdminSetting')
+		$this->activitySettingsStore->expects($this->atLeastOnce())->method('getAdminSetting')
 			->with('email', SendSignNotificationEvent::FILE_TO_SIGN)->willReturn($value);
 		$this->activitySettingsStore->expects($this->never())->method('getUserSetting');
 
@@ -93,7 +93,7 @@ final class NotificationPreferenceResolverTest extends TestCase {
 	#[DataProvider('globalEmailSettings')]
 	public function testGlobalEmailPreferenceUsesAppConfigFallback(string $value, bool $disabled): void {
 		$this->activitySettingsStore->method('isAvailable')->willReturn(false);
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with('activity', 'notify_email_libresign_file_to_sign', '1')->willReturn($value);
 		$this->userConfig->expects($this->never())->method('getValueString');
 

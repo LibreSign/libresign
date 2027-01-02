@@ -43,7 +43,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		$request = new SignRequest();
 		$request->setId(42);
 		$requests = $this->createMock(SignRequestMapper::class);
-		$requests->method('getById')->with(42)->willReturn($request);
+		$requests->expects($this->atLeastOnce())->method('getById')->with(42)->willReturn($request);
 		$manager = $this->createMock(IManager::class);
 		$subjects = [];
 		$manager->method('createNotification')->willReturnCallback(function () use (&$subjects): INotification {

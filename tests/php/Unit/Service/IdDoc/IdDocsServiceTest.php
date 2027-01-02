@@ -119,19 +119,19 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user = $this->createMock(\OCP\IUser::class);
 		$user->method('getUID')->willReturn('approver1');
 
-		$this->identityDocumentValidator->method('userCanApproveValidationDocuments')
+		$this->identityDocumentValidator->expects($this->atLeastOnce())->method('userCanApproveValidationDocuments')
 			->with($user, false)
 			->willReturn(true);
 
 		$idDocs = new \OCA\Libresign\Db\IdDocs();
 		$idDocs->setFileId(10);
 
-		$this->idDocsMapper->method('getByNodeId')
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByNodeId')
 			->with(123)
 			->willReturn($idDocs);
 
 		$file = new \OCA\Libresign\Db\File();
-		$this->fileMapper->method('lockForIdDocDecision')
+		$this->fileMapper->expects($this->atLeastOnce())->method('lockForIdDocDecision')
 			->with(10)
 			->willReturn($file);
 
@@ -146,7 +146,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user = $this->createMock(\OCP\IUser::class);
 		$user->method('getUID')->willReturn('user1');
 
-		$this->identityDocumentValidator->method('userCanApproveValidationDocuments')
+		$this->identityDocumentValidator->expects($this->atLeastOnce())->method('userCanApproveValidationDocuments')
 			->with($user, false)
 			->willReturn(false);
 
@@ -157,12 +157,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$idDocs = new \OCA\Libresign\Db\IdDocs();
 		$idDocs->setFileId(10);
 
-		$this->idDocsMapper->method('getByUserIdAndNodeId')
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getByUserIdAndNodeId')
 			->with('user1', 123)
 			->willReturn($idDocs);
 
 		$file = new \OCA\Libresign\Db\File();
-		$this->fileMapper->method('lockForIdDocDecision')
+		$this->fileMapper->expects($this->atLeastOnce())->method('lockForIdDocDecision')
 			->with(10)
 			->willReturn($file);
 
@@ -175,7 +175,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testRejectedAccountDocumentCannotBeDeletedEvenByReviewer(bool $isReviewer): void {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn($isReviewer ? 'reviewer-1' : 'signer-1');
-		$this->identityDocumentValidator->method('userCanApproveValidationDocuments')
+		$this->identityDocumentValidator->expects($this->atLeastOnce())->method('userCanApproveValidationDocuments')
 			->with($user, false)->willReturn($isReviewer);
 		$document = new IdDocs();
 		$document->setFileId(10);
@@ -234,12 +234,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$idDocs = new \OCA\Libresign\Db\IdDocs();
 		$idDocs->setFileId(10);
 
-		$this->idDocsMapper->method('getBySignRequestIdAndNodeId')
+		$this->idDocsMapper->expects($this->atLeastOnce())->method('getBySignRequestIdAndNodeId')
 			->with(55, 123)
 			->willReturn($idDocs);
 
 		$file = new \OCA\Libresign\Db\File();
-		$this->fileMapper->method('lockForIdDocDecision')
+		$this->fileMapper->expects($this->atLeastOnce())->method('lockForIdDocDecision')
 			->with(10)
 			->willReturn($file);
 
@@ -256,7 +256,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$doc->setId(17);
 		$doc->setFileId(10);
 		$file = new \OCA\Libresign\Db\File();
-		$this->fileMapper->method('lockForIdDocDecision')->with(10)->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('lockForIdDocDecision')->with(10)->willReturn($file);
 		$this->idDocsMapper->expects($this->once())->method('deleteIfUnrejected')->with($doc)->willReturn(false);
 		$this->fileMapper->expects($this->never())->method('delete');
 		$this->expectException(LibresignException::class);
@@ -282,7 +282,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setId(55);
 
-		$this->identityDocumentValidator->method('validateIdDocBelongsToSignRequest')
+		$this->identityDocumentValidator->expects($this->atLeastOnce())->method('validateIdDocBelongsToSignRequest')
 			->with(123, 55)
 			->willThrowException(new \OCA\Libresign\Exception\LibresignException('Not allowed'));
 
@@ -299,12 +299,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$signedFile = new \OCA\Libresign\Db\File();
 		$signedFile->setUserId('owner');
-		$this->fileMapper->method('getById')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')
 			->with(10)
 			->willReturn($signedFile);
 
 		$owner = $this->createMock(IUser::class);
-		$this->userManager->method('get')
+		$this->userManager->expects($this->atLeastOnce())->method('get')
 			->with('owner')
 			->willReturn($owner);
 
@@ -404,11 +404,11 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$signedFile = new \OCA\Libresign\Db\File();
 		$signedFile->setUserId('deleted-owner');
-		$this->fileMapper->method('getById')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')
 			->with(10)
 			->willReturn($signedFile);
 
-		$this->userManager->method('get')
+		$this->userManager->expects($this->atLeastOnce())->method('get')
 			->with('deleted-owner')
 			->willReturn(null);
 
@@ -440,7 +440,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest->setId(55);
 		$signRequest->setFileId(10);
 
-		$this->fileMapper->method('getById')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')
 			->with(10)
 			->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('missing'));
 
@@ -471,7 +471,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest->setId(55);
 		$signRequest->setFileId(10);
 
-		$this->fileMapper->method('getById')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')
 			->with(10)
 			->willThrowException(new \RuntimeException('database unavailable'));
 
@@ -534,7 +534,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest->setId(55);
 		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
 		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
-		$this->identityDocumentValidator->method('validateSignRequestHasNoActiveFileWithType')
+		$this->identityDocumentValidator->expects($this->atLeastOnce())->method('validateSignRequestHasNoActiveFileWithType')
 			->with(55, 'IDENTIFICATION')
 			->willThrowException(new LibresignException('A file of this type has been associated.'));
 		$this->requestSignatureService->expects($this->never())->method('saveFile');

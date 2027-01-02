@@ -205,7 +205,7 @@ final class CaIdentifierServiceTest extends TestCase {
 
 	#[DataProvider('providerGenerateCaIdPreservesShape')]
 	public function testGenerateCaIdPreservesLegacyShape(string $engineName, int $currentGeneration, string $expected): void {
-		$this->appConfig
+		$this->appConfig->expects($this->atLeastOnce())
 			->method('getValueInt')
 			->with('libresign', 'ca_generation_counter', 0)
 			->willReturn($currentGeneration);

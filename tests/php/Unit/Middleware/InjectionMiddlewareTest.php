@@ -161,7 +161,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testGuestSigningUuidReplacesEarlierRequestInSession(): void {
 		$this->userSession->method('getUser')->willReturn(null);
-		$this->session->method('get')->with('libresign-uuid')->willReturn('earlier-sign-request');
+		$this->session->expects($this->atLeastOnce())->method('get')->with('libresign-uuid')->willReturn('earlier-sign-request');
 		$this->session->expects($this->once())->method('set')->with('libresign-uuid', 'current-sign-request');
 
 		self::invokePrivate($this->getInjectionMiddleware(), 'maintainSessionConsistencyWithUuid', ['current-sign-request']);
@@ -204,7 +204,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		} catch (\Throwable $exception) {
 		}
 		if ($exception instanceof PageException) {
-			$this->request
+			$this->request->expects($this->atLeastOnce())
 				->method('getHeader')
 				->with('Accept')
 				->willReturn('text/html');
@@ -360,7 +360,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('provideUnexpectedExceptionCodes')]
 	public function testAfterExceptionOnlyUsesValidHttpStatusesInErrorPages(int $code, int $expectedStatus): void {
-		$this->request
+		$this->request->expects($this->atLeastOnce())
 			->method('getHeader')
 			->with('Accept')
 			->willReturn('text/html');
@@ -417,7 +417,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('provideLibresignExceptionStatuses')]
 	public function testAfterExceptionUsesTheHttpStatusOfHtmlResponses(LibresignException $exception, int $expectedStatus): void {
-		$this->request
+		$this->request->expects($this->atLeastOnce())
 			->method('getHeader')
 			->with('Accept')
 			->willReturn('text/html');
@@ -543,7 +543,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	#[DataProvider('provideParticipantOfFileScenarios')]
 	public function testPrivateFileRequiresSignRequestOfThatFile(mixed $signRequestUuid, bool $canAccess, bool $isAllowed): void {
 		$this->userSession->method('isLoggedIn')->willReturn(false);
-		$this->policyService->method('resolve')
+		$this->policyService->expects($this->atLeastOnce())->method('resolve')
 			->with(ValidationAccessPolicy::KEY)
 			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
 		$this->request->method('getParam')

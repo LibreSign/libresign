@@ -64,11 +64,11 @@ final class ValidatorTest extends TestCase {
 		$file->setDocmdpLevel($docMdpLevel->value);
 		$file->setSignedHash($signedHash);
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getByUuid')
 			->with('uuid-1')
 			->willReturn($file);
-		$this->docMdpFilePolicyApplier
+		$this->docMdpFilePolicyApplier->expects($this->atLeastOnce())
 			->method('resolveLevel')
 			->with($this->identicalTo($file))
 			->willReturn($docMdpLevel);
@@ -191,7 +191,7 @@ final class ValidatorTest extends TestCase {
 		$file = new File();
 		$file->setDocmdpLevel(0);
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getByUuid')
 			->with('uuid-1')
 			->willReturn($file);
@@ -217,7 +217,7 @@ final class ValidatorTest extends TestCase {
 		$file->setDocmdpLevel(0);
 		$file->setSignedHash('hash');
 
-		$this->fileMapper
+		$this->fileMapper->expects($this->atLeastOnce())
 			->method('getByUuid')
 			->with('uuid-1')
 			->willReturn($file);
@@ -260,7 +260,7 @@ final class ValidatorTest extends TestCase {
 		$node->method('getContent')->willReturn('pdf-content');
 		$node->method('getName')->willReturn('doc.pdf');
 
-		$this->root
+		$this->root->expects($this->atLeastOnce())
 			->method('getById')
 			->with(123)
 			->willReturn([$node]);

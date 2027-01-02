@@ -649,7 +649,7 @@ final class SignatureRejectionFilePolicyApplierTest extends TestCase {
 		$child->setId(2);
 
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$child]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(1)->willReturn([$child]);
 
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionCode(422);
@@ -670,7 +670,7 @@ final class SignatureRejectionFilePolicyApplierTest extends TestCase {
 		$child->setId(2);
 
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$child]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(1)->willReturn([$child]);
 		$this->fileService->expects($this->never())->method('update');
 
 		$this->getApplier()->sync($envelope, [
@@ -716,7 +716,7 @@ final class SignatureRejectionFilePolicyApplierTest extends TestCase {
 		$oldest->setMetadata(['policy_snapshot' => $snapshot]);
 
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([$oldest]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(10)->willReturn([$oldest]);
 		$this->addToEnvelope($this->fileMapper, $file, []);
 
 		$this->policyService->expects($this->never())->method('resolveForUser');
@@ -731,7 +731,7 @@ final class SignatureRejectionFilePolicyApplierTest extends TestCase {
 		$envelope = $this->addToEnvelope($this->fileMapper, $file, $this->snapshotOf([
 			SignatureRejectionPolicy::KEY_ENABLED => true,
 		]));
-		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(10)->willReturn($envelope);
 
 		$this->policyService->expects($this->never())->method('resolveForUser');
 		$this->expectException(LibresignException::class);

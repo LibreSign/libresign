@@ -117,7 +117,7 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testAsyncJSignPdfInstallIsSkippedForPhpNative(): void {
 		$installService = $this->getInstallService();
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with(Application::APP_ID, 'signature_engine', 'JSignPdf')
 			->willReturn('PhpNative');
 		$this->installProcessManager->expects($this->never())->method('start');
@@ -165,11 +165,11 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$folderMock = $this->createMock(ISimpleFolder::class);
 		$fileMock = $this->createMock(ISimpleFile::class);
 		$this->dependencyStorage->method('resourceFolder')->willReturn($folderMock);
-		$folderMock->method('newFile')->with('cfssl')->willReturn($fileMock);
+		$folderMock->expects($this->atLeastOnce())->method('newFile')->with('cfssl')->willReturn($fileMock);
 
 		$tmpFile = $this->createExecutableTempFile();
-		$this->dependencyStorage->method('pathOfFile')->with($fileMock)->willReturn($tmpFile);
-		$this->dependencyStorage->method('pathOfFolder')->with($folderMock)->willReturn(dirname($tmpFile));
+		$this->dependencyStorage->expects($this->atLeastOnce())->method('pathOfFile')->with($fileMock)->willReturn($tmpFile);
+		$this->dependencyStorage->expects($this->atLeastOnce())->method('pathOfFolder')->with($folderMock)->willReturn(dirname($tmpFile));
 
 		$this->dependencyDownloader->expects($this->once())
 			->method('download')
@@ -266,7 +266,7 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testJSignPdfDownloadUsesPinnedReleaseChecksum(): void {
 		$service = $this->getInstallService();
-		$this->appConfig->method('getValueString')
+		$this->appConfig->expects($this->atLeastOnce())->method('getValueString')
 			->with(Application::APP_ID, 'signature_engine', 'JSignPdf')
 			->willReturn('JSignPdf');
 		$this->expectArchiveDownload(

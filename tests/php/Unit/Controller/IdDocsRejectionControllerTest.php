@@ -140,9 +140,9 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$session = $this->createMock(IUserSession::class);
 		$session->method('getUser')->willReturn($reviewer);
 		$policy = $this->createMock(IdDocsPolicyService::class);
-		$policy->method('userCanApproveValidationDocuments')->with($reviewer, false)->willReturn(true);
+		$policy->expects($this->atLeastOnce())->method('userCanApproveValidationDocuments')->with($reviewer, false)->willReturn(true);
 		$documents = $this->createMock(IdDocsMapper::class);
-		$documents->method('getByNodeId')->with(71)
+		$documents->expects($this->atLeastOnce())->method('getByNodeId')->with(71)
 			->willThrowException(new \RuntimeException('SQLSTATE synthetic: internal table name and private context'));
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);

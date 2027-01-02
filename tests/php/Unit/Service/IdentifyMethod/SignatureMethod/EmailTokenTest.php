@@ -223,7 +223,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest->setDisplayName('John Doe');
 
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$signRequestMapper->method('getById')
+		$signRequestMapper->expects($this->atLeastOnce())->method('getById')
 			->with(171)
 			->willReturn($signRequest);
 
@@ -292,7 +292,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setDisplayName('John Doe');
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$signRequestMapper->method('getById')
+		$signRequestMapper->expects($this->atLeastOnce())->method('getById')
 			->with(171)
 			->willReturn($signRequest);
 		$this->identifyService->method('getSignRequestMapper')->willReturn($signRequestMapper);
@@ -321,7 +321,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setDisplayName('valid@domain.coop');
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$signRequestMapper->method('getById')
+		$signRequestMapper->expects($this->atLeastOnce())->method('getById')
 			->with(171)
 			->willReturn($signRequest);
 		$this->identifyService->method('getSignRequestMapper')->willReturn($signRequestMapper);
@@ -345,7 +345,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testValidateToSignWithValidCodeDoesNotThrow(): void {
 		$hasher = $this->createMock(IHasher::class);
-		$hasher->method('verify')
+		$hasher->expects($this->atLeastOnce())->method('verify')
 			->with('123456', 'hashed-code')
 			->willReturn(true);
 		$this->identifyService->method('getHasher')->willReturn($hasher);
@@ -366,7 +366,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testValidateToSignWithWrongCodeThrows(): void {
 		$hasher = $this->createMock(IHasher::class);
-		$hasher->method('verify')
+		$hasher->expects($this->atLeastOnce())->method('verify')
 			->with('654321', 'hashed-code')
 			->willReturn(false);
 		$this->identifyService->method('getHasher')->willReturn($hasher);

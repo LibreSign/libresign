@@ -83,13 +83,13 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 	}
 
 	public function testResolveVisibleRuleCountsForCurrentActorFiltersHiddenManagedGroupCountsForSubAdmin(): void {
-		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
-		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['board']);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($this->currentUser)->willReturn(['board']);
 
 		$managedGroup = $this->createMock(IGroup::class);
 		$managedGroup->method('getGID')->willReturn('board');
-		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
 
 		$resolved = (new ResolvedPolicy())
 			->setEffectiveValue('{"allowGroups":["board"],"denyGroups":[]}')
@@ -124,9 +124,9 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 	 */
 	#[DataProvider('compositeVisibleGroupCountScenarios')]
 	public function testResolveVisibleRuleCountsForCurrentActorCountsCompositeChildRulesForSubAdmin(array $groupRules, int $expectedParentCount): void {
-		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
-		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['finance', 'legal']);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($this->currentUser)->willReturn(['finance', 'legal']);
 
 		$container = $this->createMock(ContainerInterface::class);
 		$container->method('get')->willReturnCallback(static fn (string $class): object => new $class());
@@ -135,7 +135,7 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 		$source = $this->createMock(PolicySource::class);
 		$source->method('loadSystemPolicy')->willReturn(null);
 		$allGroupIds = array_unique(array_column(array_merge(...array_values($groupRules)), 'groupId'));
-		$source->method('loadRuleCounts')->with(['finance', 'legal'], [])->willReturn([
+		$source->expects($this->atLeastOnce())->method('loadRuleCounts')->with(['finance', 'legal'], [])->willReturn([
 			ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => ['groupCount' => count($allGroupIds), 'userCount' => 0, 'everyoneCount' => 0],
 		]);
 		$source->method('listGroupPoliciesByKeyForTargets')->willReturnCallback(
@@ -205,12 +205,12 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 	}
 
 	public function testCanCurrentActorManageGroupPolicyUsesDelegatedManageableGroupsForRequestSignPolicy(): void {
-		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
 
 		$managedGroup = $this->createMock(IGroup::class);
 		$managedGroup->method('getGID')->willReturn('board');
-		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
 
 		$resolved = (new ResolvedPolicy())
 			->setEffectiveValue('{"allowGroups":["board"],"denyGroups":[]}')
@@ -223,16 +223,16 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 	}
 
 	public function testCanCurrentActorManageScopedUserPolicyRequiresSharedManagedGroupAndPolicyDelegation(): void {
-		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
 
 		$managedGroup = $this->createMock(IGroup::class);
 		$managedGroup->method('getGID')->willReturn('board');
-		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
 
 		$targetUser = $this->createMock(IUser::class);
-		$this->userManager->method('get')->with('target-user')->willReturn($targetUser);
-		$this->groupManager->method('getUserGroupIds')->with($targetUser)->willReturn(['board']);
+		$this->userManager->expects($this->atLeastOnce())->method('get')->with('target-user')->willReturn($targetUser);
+		$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($targetUser)->willReturn(['board']);
 
 		$this->policyService->expects($this->once())
 			->method('canManageUserPolicyForUserId')
@@ -250,10 +250,10 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 		$this->userSession->method('getUser')->willReturn($actor);
 
 		if ($actor instanceof IUser) {
-			$this->groupManager->method('isAdmin')->with('current-user')->willReturn($isAdmin ?? false);
+			$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('current-user')->willReturn($isAdmin ?? false);
 			$this->subAdmin->method('isSubAdmin')->with($actor)->willReturn($isSubAdmin);
 			if ($userGroupIds !== null) {
-				$this->groupManager->method('getUserGroupIds')->with($actor)->willReturn($userGroupIds);
+				$this->groupManager->expects($this->atLeastOnce())->method('getUserGroupIds')->with($actor)->willReturn($userGroupIds);
 			}
 		}
 
@@ -261,12 +261,12 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 	}
 
 	public function testResolveCurrentActorManageableGroupIdsForRequestSignPolicyUsesDelegatedGroups(): void {
-		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
 
 		$managedGroup = $this->createMock(IGroup::class);
 		$managedGroup->method('getGID')->willReturn('board');
-		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$managedGroup]);
 
 		$resolved = (new ResolvedPolicy())
 			->setEffectiveValue('{"allowGroups":["board"],"denyGroups":[]}')

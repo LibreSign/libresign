@@ -187,8 +187,8 @@ final class FileAccessServiceTest extends TestCase {
 	#[DataProvider('provideSignRequestAccessScenarios')]
 	public function testSignRequestCanAccessItsOwnFile(bool $expected, int $signRequestFileId, int $fileStatus, int $signRequestStatus): void {
 		$file = $this->createFileEntity(fileId: 40, ownerId: 'owner', status: $fileStatus);
-		$this->fileMapper->method('getByUuid')->with('file-uuid')->willReturn($file);
-		$this->signRequestMapper->method('getByUuid')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByUuid')->with('file-uuid')->willReturn($file);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByUuid')
 			->with('sign-request-uuid')
 			->willReturn($this->createSignRequest(signRequestId: 600, fileId: $signRequestFileId, status: $signRequestStatus));
 
@@ -215,8 +215,8 @@ final class FileAccessServiceTest extends TestCase {
 	): void {
 		$file = $this->createFileEntity(fileId: 40, ownerId: 'owner', status: FileStatus::SIGNED->value);
 		$file->setParentFileId(50);
-		$this->fileMapper->method('getByUuid')->with('file-uuid')->willReturn($file);
-		$this->signRequestMapper->method('getByUuid')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByUuid')->with('file-uuid')->willReturn($file);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByUuid')
 			->with('sign-request-uuid')
 			->willReturn($this->createSignRequest(signRequestId: 600, fileId: $signRequestFileId, status: SignRequestStatus::SIGNED->value));
 		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')

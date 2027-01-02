@@ -108,8 +108,8 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$firstNode = $this->createStub(File::class);
 		$secondNode = $isFolder ? $this->createMock(\OCP\Files\Folder::class) : null;
 		$this->signRequestMapper->method('getByUuid')->willReturn($request);
-		$this->fileMapper->method('getById')->with(10)->willReturn($file);
-		$this->folderService->method('getReadableNodeById')
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(10)->willReturn($file);
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')
 			->with('owner', 11)->willReturn($firstNode, $secondNode);
 
 		$service = $this->getService();
@@ -154,10 +154,10 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setNodeId(11);
 		$node = $this->createStub(File::class);
 		$error = new NotFoundException('Storage unavailable');
-		$this->signRequestMapper->method('getByUuid')->with('uuid-a')->willReturn($request);
-		$this->fileMapper->method('getById')->with(10)->willReturn($file);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByUuid')->with('uuid-a')->willReturn($request);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(10)->willReturn($file);
 		$attempts = 0;
-		$this->folderService->method('getReadableNodeById')->with('owner', 11)
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')->with('owner', 11)
 			->willReturnCallback(static function () use (&$attempts, $node, $error): File {
 				if ($attempts++ === 0) {
 					throw $error;
@@ -187,8 +187,8 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libresignFile->setNodeId($nodeId);
 		$libresignFile->setStatus($status);
 
-		$this->fileMapper->method('getByUuid')->with('uuid')->willReturn($libresignFile);
-		$this->fileMapper->method('getStorageUserIdByUuid')->with('uuid')->willReturn('storage-user');
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByUuid')->with('uuid')->willReturn($libresignFile);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getStorageUserIdByUuid')->with('uuid')->willReturn('storage-user');
 		$this->folderService->expects($this->once())->method('setUserId')->with('storage-user');
 
 		$node = $this->createStub(File::class);
@@ -245,9 +245,9 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testGetFileByUuidPropagatesMissingDatabaseFile(): void {
 		$request = new SignRequest();
 		$request->setFileId(10);
-		$this->signRequestMapper->method('getByUuid')->with('request-uuid')->willReturn($request);
+		$this->signRequestMapper->expects($this->atLeastOnce())->method('getByUuid')->with('request-uuid')->willReturn($request);
 		$error = new DoesNotExistException('Missing database file');
-		$this->fileMapper->method('getById')->with(10)->willThrowException($error);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getById')->with(10)->willThrowException($error);
 		$this->folderService->expects($this->never())->method('getReadableNodeById');
 		$this->expectExceptionObject($error);
 		$this->getService()->getFileByUuid('request-uuid');
@@ -257,11 +257,11 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setStatus(FileStatus::DRAFT->value);
 		$file->setNodeId(42);
-		$this->fileMapper->method('getByUuid')->with('document-uuid')->willReturn($file);
-		$this->fileMapper->method('getStorageUserIdByUuid')->with('document-uuid')->willReturn('owner');
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByUuid')->with('document-uuid')->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getStorageUserIdByUuid')->with('document-uuid')->willReturn('owner');
 		$this->folderService->expects($this->once())->method('setUserId')->with('owner');
 		$error = new \RuntimeException('Storage unavailable');
-		$this->folderService->method('getFileByNodeId')->with(42)->willThrowException($error);
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(42)->willThrowException($error);
 		$this->expectExceptionObject($error);
 		$this->getService()->getPdfByUuid('document-uuid');
 	}
@@ -311,7 +311,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setStatus($status);
 		$file->setNodeId(42);
-		$this->fileMapper->method('getByUuid')->with('document-uuid')->willReturn($file);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getByUuid')->with('document-uuid')->willReturn($file);
 		$this->fileMapper->expects($this->never())->method('getStorageUserIdByUuid');
 		$this->folderService->expects($this->never())->method('getFileByNodeId');
 		$this->expectException(DoesNotExistException::class);
@@ -330,7 +330,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetFileByNodeIdNormalizesMissingNode(): void {
-		$this->folderService->method('getFileByNodeId')->with(42)->willThrowException(new NotFoundException('Missing'));
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(42)->willThrowException(new NotFoundException('Missing'));
 		$this->expectException(DoesNotExistException::class);
 		$this->expectExceptionMessage('Not found');
 		$this->getService()->getFileByNodeId(42);
@@ -338,7 +338,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testGetFileByNodeIdPreservesOtherStorageFailures(): void {
 		$error = new \RuntimeException('Storage unavailable');
-		$this->folderService->method('getFileByNodeId')->with(42)->willThrowException($error);
+		$this->folderService->expects($this->atLeastOnce())->method('getFileByNodeId')->with(42)->willThrowException($error);
 		$this->expectExceptionObject($error);
 		$this->getService()->getFileByNodeId(42);
 	}

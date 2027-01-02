@@ -302,7 +302,7 @@ final class ObserverProfileFilePolicyApplierTest extends TestCase {
 				ObserverProfilePolicy::KEY => ['effectiveValue' => false, 'sourceScope' => 'system'],
 			],
 		]);
-		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([$document]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(10)->willReturn([$document]);
 
 		$this->policyService->expects($this->never())->method('resolveForUserId');
 		$this->fileService->expects($this->never())->method('update');
@@ -328,7 +328,7 @@ final class ObserverProfileFilePolicyApplierTest extends TestCase {
 		$document = new File();
 		$document->setId(11);
 		$document->setMetadata([]);
-		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([$document]);
+		$this->fileMapper->expects($this->atLeastOnce())->method('getChildrenFiles')->with(10)->willReturn([$document]);
 
 		$this->policyService
 			->expects($this->once())

@@ -189,7 +189,7 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 		$user->method('getUID')->willReturn('signer');
 		$file = ['tmp_name' => $path, 'size' => 11, 'name' => 'certificate.pfx', 'error' => 0];
 		$this->uploadHelper->expects($this->once())->method('validateUploadedFile')->with($file);
-		$this->mimeTypeDetector->method('detectString')->with('pfx-content')->willReturn('application/octet-stream');
+		$this->mimeTypeDetector->expects($this->atLeastOnce())->method('detectString')->with('pfx-content')->willReturn('application/octet-stream');
 		$error = new LibresignException('Certificate storage failed');
 		$this->pkcs12Handler->expects($this->once())->method('savePfx')
 			->with('signer', 'pfx-content')->willReturnCallback(static function () use ($path, $error): never {

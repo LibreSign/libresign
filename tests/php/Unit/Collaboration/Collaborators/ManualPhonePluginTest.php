@@ -29,7 +29,7 @@ final class ManualPhonePluginTest extends TestCase {
 		string $expectedShareWith,
 	): void {
 		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValueString')
+		$config->expects($this->atLeastOnce())->method('getSystemValueString')
 			->with('default_phone_region', '')
 			->willReturn($defaultRegion);
 
@@ -93,7 +93,7 @@ final class ManualPhonePluginTest extends TestCase {
 
 	public function testSearchDoesNotOfferANumberRejectedByThePhoneNumberUtil(): void {
 		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValueString')
+		$config->expects($this->atLeastOnce())->method('getSystemValueString')
 			->with('default_phone_region', '')
 			->willReturn('BR');
 

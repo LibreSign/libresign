@@ -204,16 +204,16 @@ final class DirectSigningServiceTest extends TestCase {
 				&& $request['policyActiveContext'] === ($policy['activeContext'] ?? null)
 				&& $request['visibleElements'] === []));
 		$this->requests->expects(self::once())->method('save')->willReturn($file);
-		$this->signing->method('getSignRequestToSign')->with($file, null, $this->user)->willReturn($signRequest);
+		$this->signing->expects($this->atLeastOnce())->method('getSignRequestToSign')->with($file, null, $this->user)->willReturn($signRequest);
 		$this->signerValidator->expects(self::once())->method('validateSigner')->with('signer-uuid', $this->user);
 		$this->identify->expects(self::once())->method('clearCache');
-		$this->preparation->method('prepare')->with($file, $signRequest, $this->user, $method, '', $token)
+		$this->preparation->expects($this->atLeastOnce())->method('prepare')->with($file, $signRequest, $this->user, $method, '', $token)
 			->willReturn(['userIdentifier' => 'account:account-a', 'metadata' => ['audit' => true]]);
-		$this->signing->method('setVisibleElements')->with([])->willReturnSelf();
-		$this->signing->method('storeUserMetadata')->with(['audit' => true])->willReturnSelf();
+		$this->signing->expects($this->atLeastOnce())->method('setVisibleElements')->with([])->willReturnSelf();
+		$this->signing->expects($this->atLeastOnce())->method('storeUserMetadata')->with(['audit' => true])->willReturnSelf();
 		$this->signing->expects(self::once())->method('sign');
 		$expected = ['content' => '%PDF-1.7', 'filename' => 'signed.pdf', 'uuid' => 'file-uuid'];
-		$this->pdf->method('getSignedPdf')->with(45, $this->user)->willReturn($expected);
+		$this->pdf->expects($this->atLeastOnce())->method('getSignedPdf')->with(45, $this->user)->willReturn($expected);
 
 		self::assertSame($expected, $this->service->sign($this->user, ['nodeId' => 4], 'contract.pdf', $method, $token, [], $policy));
 	}

@@ -2459,7 +2459,7 @@ final class PolicySourceTest extends TestCase {
 			$permissionSetId++;
 		}
 
-		$this->bindingMapper->method('findByTargetType')->with('group')->willReturn($bindings);
+		$this->bindingMapper->expects($this->atLeastOnce())->method('findByTargetType')->with('group')->willReturn($bindings);
 		$this->permissionSetMapper->method('findByIds')->willReturn($permissionSets);
 
 		$userRows = [];

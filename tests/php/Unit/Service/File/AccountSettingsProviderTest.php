@@ -87,7 +87,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$accountProperty->method('getValue')->willReturn('123456789');
 
 		$account = $this->createMock(IAccount::class);
-		$account->method('getProperty')->with(IAccountManager::PROPERTY_PHONE)->willReturn($accountProperty);
+		$account->expects($this->atLeastOnce())->method('getProperty')->with(IAccountManager::PROPERTY_PHONE)->willReturn($accountProperty);
 
 		$this->accountManager->method('getAccount')->with($user)->willReturn($account);
 
@@ -232,8 +232,8 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('subadmin-user');
 
-		$this->groupManager->method('isAdmin')->with('subadmin-user')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('subadmin-user')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($user)->willReturn(true);
 
 		$config = $this->getService()->getConfig($user);
 
@@ -368,14 +368,14 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('manageable-user');
 
-		$this->groupManager->method('isAdmin')->with('manageable-user')->willReturn(false);
-		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('manageable-user')->willReturn(false);
+		$this->subAdmin->expects($this->atLeastOnce())->method('isSubAdmin')->with($user)->willReturn(true);
 
 		$finance = $this->createMock(IGroup::class);
 		$finance->method('getGID')->willReturn('finance');
 		$legal = $this->createMock(IGroup::class);
 		$legal->method('getGID')->willReturn('legal');
-		$this->subAdmin->method('getSubAdminsGroups')->with($user)->willReturn([$finance, $legal]);
+		$this->subAdmin->expects($this->atLeastOnce())->method('getSubAdminsGroups')->with($user)->willReturn([$finance, $legal]);
 
 		$this->policyService->method('resolveForUser')
 			->willReturn((new ResolvedPolicy())
@@ -398,7 +398,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$isAdmin = $role === 'admin';
 		$isApprover = $role === 'approver';
 		$this->groupManager->method('isAdmin')->with('preference-owner')->willReturn($isAdmin);
-		$this->identityDocumentValidator->method('userCanApproveValidationDocuments')
+		$this->identityDocumentValidator->expects($this->atLeastOnce())->method('userCanApproveValidationDocuments')
 			->with($user, false)->willReturn($isApprover);
 		$this->accountCertificateService->method('hasSignatureFile')->with($user)->willReturn($user instanceof IUser);
 		$stored = [
@@ -480,7 +480,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('instance-admin');
 
-		$this->groupManager->method('isAdmin')->with('instance-admin')->willReturn(true);
+		$this->groupManager->expects($this->atLeastOnce())->method('isAdmin')->with('instance-admin')->willReturn(true);
 
 		$config = $this->getService()->getConfig($user);
 
