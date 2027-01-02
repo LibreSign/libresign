@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 parameters:
-	level: 4
+	level: 5
 	# Entity properties are null until they are set, while their @method docblocks are not nullable
 	treatPhpDocTypesAsCertain: false
 	phpVersion:
@@ -17,6 +17,7 @@ parameters:
 		- ../../apps/files/lib
 		- ../../apps/files_sharing/lib
 		- ../../apps/settings/lib
+		- ../../apps/viewer/lib
 		- ../../3rdparty/doctrine/dbal/src
 		- ../../3rdparty/guzzlehttp
 		- ../../3rdparty/sabre

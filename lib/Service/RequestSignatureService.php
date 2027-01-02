@@ -37,6 +37,7 @@ use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\TTransactional;
+use OCP\Files\File;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\Node;
 use OCP\Http\Client\IClientService;
@@ -671,7 +672,7 @@ class RequestSignatureService {
 			$metadata = [
 				'extension' => $extension,
 			];
-			if ($metadata['extension'] === 'pdf') {
+			if ($metadata['extension'] === 'pdf' && $node instanceof File) {
 				$this->pdfMetadataExtractor->setFile($node);
 				$metadata = array_merge(
 					$metadata,

@@ -240,10 +240,15 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 				'ST' => 'state',
 				'L' => 'locality',
 				'O' => 'organization',
-				'OU' => 'organizationalUnit',
 			];
 			foreach ($parsedRoot['subject'] as $k => $v) {
-				if (!isset($map[$k])) {
+				if ($k === 'OU') {
+					if (!$this->getOrganizationalUnit()) {
+						$this->setOrganizationalUnit(is_array($v) ? $v : [$v]);
+					}
+					continue;
+				}
+				if (!isset($map[$k]) || !is_string($v)) {
 					continue;
 				}
 
@@ -253,11 +258,7 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 				}
 
 				$setter = 'set' . ucfirst($map[$k]);
-				if ($k === 'OU') {
-					$this->{$setter}(is_array($v) ? $v : [$v]);
-				} elseif (is_string($v)) {
-					$this->{$setter}($v);
-				}
+				$this->{$setter}($v);
 			}
 		}
 	}
