@@ -5,7 +5,8 @@
 
 <template>
 	<div class="signed-copy-mail-editor">
-		<NcCheckboxRadioSwitch class="signed-copy-mail-editor__switch"
+		<NcCheckboxRadioSwitch
+			class="signed-copy-mail-editor__switch"
 			type="switch"
 			:model-value="value.enabled"
 			@update:modelValue="onToggleEnabled">
@@ -15,22 +16,25 @@
 			</div>
 		</NcCheckboxRadioSwitch>
 
-		<NcTextField v-if="value.enabled"
+		<NcTextField
+			v-if="value.enabled"
 			type="number"
-			:model-value="String(value.link_validity_days)"
+			:model-value="validityText"
 			:label="validityLabel"
 			:helper-text="validityHelperText"
+			@blur="onValidityBlur"
+			@focusout="onValidityBlur"
 			@update:modelValue="onValidityChange" />
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { t } from '@nextcloud/l10n'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 
+import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	normalizeLinkValidityDays,
 	normalizeSignedCopyMailPolicyConfig,
@@ -59,15 +63,39 @@ const validityLabel = t('libresign', 'Link validity (days)')
 const validityHelperText = t('libresign', 'The link in the email stops working after this many days.')
 
 const value = computed(() => normalizeSignedCopyMailPolicyConfig(props.modelValue))
+const validityText = ref(String(value.value.link_validity_days))
+
+watch(
+	() => value.value.link_validity_days,
+	(nextDays) => {
+		if (normalizeLinkValidityDays(validityText.value) !== nextDays) {
+			validityText.value = String(nextDays)
+		}
+	},
+)
 
 function onToggleEnabled(enabled: boolean) {
-	emit('update:modelValue', serializeSignedCopyMailPolicyConfig({ ...value.value, enabled }))
+	validityText.value = String(value.value.link_validity_days)
+	emit('update:modelValue', serializeSignedCopyMailPolicyConfig({
+		enabled,
+		link_validity_days: normalizeLinkValidityDays(validityText.value),
+	}))
 }
 
 function onValidityChange(text: string | number) {
+	validityText.value = String(text ?? '')
 	emit('update:modelValue', serializeSignedCopyMailPolicyConfig({
 		...value.value,
-		link_validity_days: normalizeLinkValidityDays(text),
+		link_validity_days: normalizeLinkValidityDays(validityText.value),
+	}))
+}
+
+function onValidityBlur() {
+	const normalizedDays = normalizeLinkValidityDays(validityText.value)
+	validityText.value = String(normalizedDays)
+	emit('update:modelValue', serializeSignedCopyMailPolicyConfig({
+		...value.value,
+		link_validity_days: normalizedDays,
 	}))
 }
 </script>

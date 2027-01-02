@@ -1346,8 +1346,11 @@ function hasSequentialDraftSigners(file: EditableRequestFile | null | undefined)
 }
 
 const hasDraftSigners = computed(() => {
+	if (!isCurrentFileDetailed.value) {
+		return false
+	}
 	const file = filesStore.getEditableFile()
-	if (!isCurrentFileDetailed.value || !file?.signers) {
+	if (!file?.signers) {
 		return false
 	}
 

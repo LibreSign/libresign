@@ -29,7 +29,6 @@ use OCA\Libresign\Service\Notification\NotificationEnvelopeCodec;
 use OCA\Libresign\Service\NotificationPreferenceResolver;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
-use OCA\Libresign\Service\Policy\Provider\SignedCopyMail\SignedCopyMailPolicy;
 use OCA\Libresign\Service\SignedCopy\SignedCopyLinkService;
 use OCA\Libresign\Service\SignedCopyMailService;
 use OCP\BackgroundJob\IJobList;
@@ -39,15 +38,21 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Notification\IManager;
 use OCP\Security\ICrypto;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
+use Psr\Log\LoggerInterface;
 
 final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private FileMapper&MockObject $fileMapper;
-	private SignRequestMapper&MockObject $signRequestMapper;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
-	private IUserManager&MockObject $userManager;
-	private PolicyService&MockObject $policyService;
-	private NotificationPreferenceResolver&MockObject $preferences;
+	private FileMapper&Stub $fileMapper;
+	private SignRequestMapper&Stub $signRequestMapper;
+	private IdentifyMethodMapper&Stub $identifyMethodMapper;
+	private IUserManager&Stub $userManager;
+	private PolicyService&Stub $policyService;
+	private NotificationPreferenceResolver&Stub $preferences;
+	private LoggerInterface&Stub $logger;
+	/** @var array<string, true> */
+	private array $failRegistrationRecipients = [];
+	/** @var array<int, true> */
+	private array $failIdentifyLookupSignRequestIds = [];
 	private NotificationEnvelopeCodec $codec;
 	private NotificationDeliveryRegistrar $registrar;
 	/** @var array<int, list<IdentifyMethod>> */
@@ -63,36 +68,44 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
-		$this->userManager = $this->createMock(IUserManager::class);
-		$this->policyService = $this->createMock(PolicyService::class);
-		$this->preferences = $this->createMock(NotificationPreferenceResolver::class);
+		$this->fileMapper = $this->createStub(FileMapper::class);
+		$this->signRequestMapper = $this->createStub(SignRequestMapper::class);
+		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
+		$this->userManager = $this->createStub(IUserManager::class);
+		$this->policyService = $this->createStub(PolicyService::class);
+		$this->preferences = $this->createStub(NotificationPreferenceResolver::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
+		$this->failRegistrationRecipients = [];
+		$this->failIdentifyLookupSignRequestIds = [];
 
 		$this->signRequestMapper->method('getByFileId')
 			->willReturnCallback(fn (int $fileId): array => $this->signRequests[$fileId] ?? []);
 		$this->identifyMethodMapper->method('getIdentifyMethodsFromSignRequestId')
-			->willReturnCallback(fn (int $id): array => $this->identifyMethods[$id] ?? []);
+			->willReturnCallback(function (int $id): array {
+				if (isset($this->failIdentifyLookupSignRequestIds[$id])) {
+					throw new \RuntimeException('simulated recipient resolution error');
+				}
+				return $this->identifyMethods[$id] ?? [];
+			});
 
-		$crypto = $this->createMock(ICrypto::class);
+		$crypto = $this->createStub(ICrypto::class);
 		$crypto->method('encrypt')->willReturnCallback(static fn (string $value): string => 'sealed:' . base64_encode($value));
 		$crypto->method('decrypt')->willReturnCallback(static fn (string $value): string => (string)base64_decode(substr($value, 7)));
-		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValueString')->with('secret')->willReturn('test-secret');
-		$deliveryMapper = $this->createMock(NotificationDeliveryMapper::class);
+		$config = $this->createStub(IConfig::class);
+		$config->method('getSystemValueString')->willReturn('test-secret');
+		$deliveryMapper = $this->createStub(NotificationDeliveryMapper::class);
 		$deliveryMapper->method('register')->willReturnCallback($this->registerDelivery(...));
-		$this->codec = new NotificationEnvelopeCodec($crypto, $this->createMock(IManager::class));
+		$this->codec = new NotificationEnvelopeCodec($crypto, $this->createStub(IManager::class));
 		$this->registrar = new NotificationDeliveryRegistrar(
 			$deliveryMapper,
 			new NotificationDeliveryKeyFactory($config),
 			$crypto,
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IDBConnection::class),
 		);
 	}
 
-	private function getService(): SignedCopyMailService {
-		$jobList = $this->createMock(IJobList::class);
+	private function getService(?LoggerInterface $logger = null, ?NotificationPreferenceResolver $preferences = null): SignedCopyMailService {
+		$jobList = $this->createStub(IJobList::class);
 		$jobList->method('has')
 			->willReturnCallback(fn (string $job, array $argument): bool => in_array($argument['id'], $this->queuedJobs, true));
 		$jobList->method('add')
@@ -105,12 +118,13 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 			$this->signRequestMapper,
 			$this->identifyMethodMapper,
 			$this->userManager,
-			$this->preferences,
+			$preferences ?? $this->preferences,
 			$this->policyService,
 			$this->registrar,
 			$this->codec,
-			new MailChannel($this->createMock(MailService::class), $this->createMock(SignedCopyLinkService::class)),
+			new MailChannel($this->createStub(MailService::class), $this->createStub(SignedCopyLinkService::class)),
 			$jobList,
+			$logger ?? $this->logger,
 		);
 	}
 
@@ -192,13 +206,14 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$file = $this->newFile(1, 'contract.pdf');
 		$this->addSigner(1, 10, 'account', 'jane', true, 'Jane');
 		$user = $this->accountUser('jane', 'jane@example.com');
-		$this->userManager->method('get')->with('jane')->willReturn($user);
-		$this->preferences->expects($this->once())
+		$this->userManager->method('get')->willReturnCallback(static fn (string $uid): ?IUser => $uid === 'jane' ? $user : null);
+		$preferences = $this->createMock(NotificationPreferenceResolver::class);
+		$preferences->expects($this->once())
 			->method('isEmailNotificationDisabled')
 			->with('jane', SignedCopyMailService::ACTIVITY_TYPE, true)
 			->willReturn(false);
 
-		$this->getService()->queue($file);
+		$this->getService(preferences: $preferences)->queue($file);
 
 		$this->assertSame([['jane@example.com', 'Jane', 10, [10], 30]], $this->registeredSummary());
 	}
@@ -208,10 +223,9 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$file = $this->newFile(1, 'contract.pdf');
 		$this->addSigner(1, 10, 'account', 'jane', true, 'Jane');
 		$this->addSigner(1, 11, 'email', 'external@example.com', true, 'External');
-		$this->userManager->method('get')->with('jane')->willReturn($this->accountUser('jane', 'jane@example.com'));
+		$this->userManager->method('get')->willReturnCallback(fn (string $uid): ?IUser => $uid === 'jane' ? $this->accountUser('jane', 'jane@example.com') : null);
 		$this->preferences->method('isEmailNotificationDisabled')
-			->with('jane', SignedCopyMailService::ACTIVITY_TYPE, true)
-			->willReturn(true);
+			->willReturnCallback(static fn (string $uid): bool => $uid === 'jane');
 
 		$this->assertSame(1, $this->getService()->queue($file));
 
@@ -232,7 +246,7 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->addSigner(3, 31, 'email', 'first-only@example.com', false, 'First');
 		// Only on the second document.
 		$this->addSigner(3, 32, 'email', 'second-only@example.com', true, 'Second');
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$first, $second]);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$first, $second]);
 
 		$this->assertSame(3, $this->getService()->queue($envelope));
 
@@ -250,7 +264,7 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$first = $this->newFile(2, 'first.pdf', 1);
 		// A sign request on the container would address every document.
 		$this->addSigner(1, 10, 'email', 'container@example.com', true);
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$first]);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$first]);
 
 		$this->assertSame(0, $this->getService()->queue($envelope));
 	}
@@ -263,6 +277,192 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->identifyMethods[11][0]->setMetadata(['deleted_account' => ['email' => 'deleted@example.com']]);
 
 		$this->assertSame(0, $this->getService()->queue($file));
+		$this->assertSame([], $this->registered);
+	}
+
+	public function testSkipsXmppSignerWhileQueueingEmailSigner(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'xmpp', 'ana@xmpp.example.com', true, 'Ana XMPP');
+
+		$this->assertSame(0, $this->getService()->queue($file));
+		$this->assertSame([], $this->registered);
+
+		$this->addSigner(1, 11, 'email', 'ana@example.com', true, 'Ana Email');
+		$this->assertSame(1, $this->getService()->queue($file));
+		$this->assertSame([
+			['ana@example.com', 'Ana Email', 11, [11], 30],
+		], $this->registeredSummary());
+	}
+
+	public function testOptedOutAccountHolderWithBothEmailAndAccountMethodsIsSkippedRegardlessOfOrder(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'email', 'jane@example.com', true, 'Jane Email First');
+		$accountFirst = new IdentifyMethod();
+		$accountFirst->setIdentifierKey('account');
+		$accountFirst->setIdentifierValue('jane');
+		$this->identifyMethods[10][] = $accountFirst;
+
+		$this->addSigner(1, 11, 'account', 'bob', true, 'Bob Account First');
+		$emailSecond = new IdentifyMethod();
+		$emailSecond->setIdentifierKey('email');
+		$emailSecond->setIdentifierValue('bob@example.com');
+		$this->identifyMethods[11][] = $emailSecond;
+
+		$this->userManager->method('get')->willReturnCallback(fn (string $uid): ?IUser => match ($uid) {
+			'jane' => $this->accountUser('jane', 'jane@example.com'),
+			'bob' => $this->accountUser('bob', 'bob@example.com'),
+			default => null,
+		});
+		$this->preferences->method('isEmailNotificationDisabled')->willReturn(true);
+
+		$this->assertSame(0, $this->getService()->queue($file));
+		$this->assertSame([], $this->registered);
+	}
+
+	public function testAccountHolderInvitedOnlyByEmailRespectsUserOptOut(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'email', 'jane@example.com', true, 'Jane');
+		$jane = $this->accountUser('jane', 'jane@example.com');
+		$this->userManager->method('getByEmail')
+			->willReturnCallback(static fn (string $email): array => $email === 'jane@example.com' ? [$jane] : []);
+		$this->preferences->method('isEmailNotificationGloballyDisabled')->willReturn(false);
+		$this->preferences->method('isEmailNotificationDisabled')
+			->willReturnCallback(static fn (string $uid): bool => $uid === 'jane');
+
+		$this->assertSame(0, $this->getService()->queue($file));
+		$this->assertSame([], $this->registered);
+	}
+
+	public function testAccountHolderInvitedOnlyByEmailSkippedWhenUserAndAdminSettingsBothOff(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'email', 'jane@example.com', true, 'Jane');
+		$jane = $this->accountUser('jane', 'jane@example.com');
+		$this->userManager->method('getByEmail')
+			->willReturnCallback(static fn (string $email): array => $email === 'jane@example.com' ? [$jane] : []);
+		$this->preferences->method('isEmailNotificationGloballyDisabled')->willReturn(true);
+		$this->preferences->method('isEmailNotificationDisabled')->willReturn(true);
+
+		$this->assertSame(0, $this->getService()->queue($file));
+		$this->assertSame([], $this->registered);
+	}
+
+	public function testExternalEmailSignerRespectsAdministratorGlobalEmailSetting(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'email', 'external@example.com', true, 'External');
+		$this->userManager->method('getByEmail')->willReturn([]);
+
+		$disabledPrefs = $this->createStub(NotificationPreferenceResolver::class);
+		$disabledPrefs->method('isEmailNotificationGloballyDisabled')->willReturn(true);
+		$this->assertSame(0, $this->getService(preferences: $disabledPrefs)->queue($file));
+		$this->assertSame([], $this->registered);
+
+		$enabledPrefs = $this->createStub(NotificationPreferenceResolver::class);
+		$enabledPrefs->method('isEmailNotificationGloballyDisabled')->willReturn(false);
+		$this->assertSame(1, $this->getService(preferences: $enabledPrefs)->queue($file));
+		$this->assertSame([
+			['external@example.com', 'External', 10, [10], 30],
+		], $this->registeredSummary());
+	}
+
+	public function testRegistrationFailureOnSecondRecipientLogsAndStillQueuesFirstAndThird(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'email', 'first@example.com', true, 'First');
+		$this->addSigner(1, 11, 'email', 'second@example.com', true, 'Second');
+		$this->addSigner(1, 12, 'email', 'third@example.com', true, 'Third');
+		$this->failRegistrationRecipients['sealed:' . base64_encode('second@example.com')] = true;
+
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('error');
+
+		$this->assertSame(2, $this->getService(logger: $logger)->queue($file));
+		$this->assertSame([
+			['first@example.com', 'First', 10, [10], 30],
+			['third@example.com', 'Third', 12, [12], 30],
+		], $this->registeredSummary());
+	}
+
+	public function testQueuesAllThreeRecipientsWhenNoRegistrationErrorOccurs(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'email', 'first@example.com', true, 'First');
+		$this->addSigner(1, 11, 'email', 'second@example.com', true, 'Second');
+		$this->addSigner(1, 12, 'email', 'third@example.com', true, 'Third');
+
+		$this->assertSame(3, $this->getService()->queue($file));
+		$this->assertSame([
+			['first@example.com', 'First', 10, [10], 30],
+			['second@example.com', 'Second', 11, [11], 30],
+			['third@example.com', 'Third', 12, [12], 30],
+		], $this->registeredSummary());
+	}
+
+	public function testRecipientResolutionFailureOnSecondSignerLogsAndStillQueuesFirstAndThird(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+		$this->addSigner(1, 10, 'email', 'first@example.com', true, 'First');
+		$this->addSigner(1, 11, 'email', 'second@example.com', true, 'Second');
+		$this->addSigner(1, 12, 'email', 'third@example.com', true, 'Third');
+		$this->failIdentifyLookupSignRequestIds[11] = true;
+
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())
+			->method('error')
+			->with(
+				$this->stringContains('signed copy'),
+				$this->callback(static fn (array $ctx): bool => ($ctx['fileId'] ?? null) === 1
+					&& ($ctx['signRequestId'] ?? null) === 11
+					&& ($ctx['exception'] ?? null) instanceof \RuntimeException),
+			);
+
+		$this->assertSame(2, $this->getService(logger: $logger)->queue($file));
+		$this->assertSame([
+			['first@example.com', 'First', 10, [10], 30],
+			['third@example.com', 'Third', 12, [12], 30],
+		], $this->registeredSummary());
+	}
+
+	public function testDualEmailSignRequestWithOptedOutEmailDoesNotFallThroughToSecondAlias(): void {
+		$this->mockPolicy(['enabled' => true]);
+		$file = $this->newFile(1, 'contract.pdf');
+
+		// Signer 10: opted-out Nextcloud email first, external alias second.
+		$this->addSigner(1, 10, 'email', 'optedout@example.com', true, 'Jane Alias');
+		$aliasSecond = new IdentifyMethod();
+		$aliasSecond->setIdentifierKey('email');
+		$aliasSecond->setIdentifierValue('external-alias@example.com');
+		$this->identifyMethods[10][] = $aliasSecond;
+
+		// Signer 11: external alias first, opted-out Nextcloud email second.
+		$this->addSigner(1, 11, 'email', 'second-alias@example.com', true, 'Bob Alias');
+		$optedOutSecond = new IdentifyMethod();
+		$optedOutSecond->setIdentifierKey('email');
+		$optedOutSecond->setIdentifierValue('bob-optedout@example.com');
+		$this->identifyMethods[11][] = $optedOutSecond;
+
+		$jane = $this->accountUser('jane', 'optedout@example.com');
+		$bob = $this->accountUser('bob', 'bob-optedout@example.com');
+		$this->userManager->method('getByEmail')
+			->willReturnCallback(static fn (string $email): array => match ($email) {
+				'optedout@example.com' => [$jane],
+				'bob-optedout@example.com' => [$bob],
+				default => [],
+			});
+
+		$preferences = $this->createMock(NotificationPreferenceResolver::class);
+		$preferences->expects($this->exactly(2))
+			->method('isEmailNotificationGloballyDisabled')
+			->with(SignedCopyMailService::ACTIVITY_TYPE, true)
+			->willReturn(false);
+		$preferences->method('isEmailNotificationDisabled')
+			->willReturnCallback(static fn (string $uid): bool => in_array($uid, ['jane', 'bob'], true));
+
+		$this->assertSame(0, $this->getService(preferences: $preferences)->queue($file));
 		$this->assertSame([], $this->registered);
 	}
 
@@ -283,8 +483,8 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->assertSame(14, $restored->payload->linkValidityDays);
 	}
 
-	private function accountUser(string $uid, string $email): IUser&MockObject {
-		$user = $this->createMock(IUser::class);
+	private function accountUser(string $uid, string $email): IUser&Stub {
+		$user = $this->createStub(IUser::class);
 		$user->method('getUID')->willReturn($uid);
 		$user->method('getEMailAddress')->willReturn($email);
 		return $user;
@@ -317,6 +517,9 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		string $encryptedRecipient,
 		?string $encryptedMessage = null,
 	): NotificationDelivery {
+		if (isset($this->failRegistrationRecipients[$encryptedRecipient])) {
+			throw new \RuntimeException('simulated database registration error');
+		}
 		if (isset($this->deliveries[$eventKey])) {
 			return $this->deliveries[$eventKey];
 		}
@@ -336,7 +539,6 @@ final class SignedCopyMailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 
 	private function mockPolicy(array $value): void {
 		$this->policyService->method('resolveForUserId')
-			->with(SignedCopyMailPolicy::KEY, 'requester')
 			->willReturn((new ResolvedPolicy())->setEffectiveValue(json_encode($value)));
 	}
 

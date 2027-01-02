@@ -16,34 +16,79 @@ use OCA\Libresign\Events\SigningRequestCompletedEvent;
 use OCA\Libresign\Listener\SignedCopyMailListener;
 use OCA\Libresign\Service\SignedCopyMailService;
 use OCP\AppFramework\Db\DoesNotExistException;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class SignedCopyMailListenerTest extends TestCase {
-	private FileMapper&MockObject $fileMapper;
-	private SignedCopyMailService&MockObject $signedCopyMailService;
-	private SignedCopyMailListener $listener;
+	private FileMapper&Stub $fileMapper;
 
 	protected function setUp(): void {
-		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->signedCopyMailService = $this->createMock(SignedCopyMailService::class);
-		$this->listener = new SignedCopyMailListener($this->fileMapper, $this->signedCopyMailService);
+		$this->fileMapper = $this->createStub(FileMapper::class);
 	}
 
 	public function testQueuesSignedCopyForCompletedRequest(): void {
 		$file = $this->completedFile();
-		$this->fileMapper->method('getByUuid')->with('request-uuid')->willReturn($file);
-		$this->signedCopyMailService->expects($this->once())->method('queue')->with($file);
+		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$signedCopyMailService = $this->createMock(SignedCopyMailService::class);
+		$signedCopyMailService->expects($this->once())->method('queue')->with($file);
+		$listener = new SignedCopyMailListener(
+			$this->fileMapper,
+			$signedCopyMailService,
+			$this->createStub(LoggerInterface::class),
+		);
 
-		$this->listener->handle($this->completedEvent($file));
+		$listener->handle($this->completedEvent($file));
 	}
 
 	public function testIgnoresUnknownRequest(): void {
 		$file = $this->completedFile();
 		$this->fileMapper->method('getByUuid')->willThrowException(new DoesNotExistException('missing'));
-		$this->signedCopyMailService->expects($this->never())->method('queue');
+		$signedCopyMailService = $this->createMock(SignedCopyMailService::class);
+		$signedCopyMailService->expects($this->never())->method('queue');
+		$listener = new SignedCopyMailListener(
+			$this->fileMapper,
+			$signedCopyMailService,
+			$this->createStub(LoggerInterface::class),
+		);
 
-		$this->listener->handle($this->completedEvent($file));
+		$listener->handle($this->completedEvent($file));
+	}
+
+	public function testLogsAndDoesNotRethrowWhenQueueFails(): void {
+		$file = $this->completedFile();
+		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$failure = new \RuntimeException('outbox unavailable');
+		$signedCopyMailService = $this->createMock(SignedCopyMailService::class);
+		$signedCopyMailService->expects($this->once())->method('queue')->with($file)->willThrowException($failure);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())
+			->method('error')
+			->with(
+				$this->stringContains('signed copy'),
+				$this->callback(static fn (array $context): bool => ($context['exception'] ?? null) === $failure),
+			);
+		$listener = new SignedCopyMailListener($this->fileMapper, $signedCopyMailService, $logger);
+
+		$listener->handle($this->completedEvent($file));
+	}
+
+	public function testLogsAndDoesNotRethrowWhenFileLookupFails(): void {
+		$file = $this->completedFile();
+		$failure = new \RuntimeException('database unavailable');
+		$this->fileMapper->method('getByUuid')->willThrowException($failure);
+		$signedCopyMailService = $this->createMock(SignedCopyMailService::class);
+		$signedCopyMailService->expects($this->never())->method('queue');
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())
+			->method('error')
+			->with(
+				'Failed to queue signed copy mail',
+				$this->callback(static fn (array $context): bool => ($context['exception'] ?? null) === $failure),
+			);
+		$listener = new SignedCopyMailListener($this->fileMapper, $signedCopyMailService, $logger);
+
+		$listener->handle($this->completedEvent($file));
 	}
 
 	private function completedFile(): File {

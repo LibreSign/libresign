@@ -14,6 +14,7 @@ use OCA\Libresign\Service\SignedCopyMailService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use Psr\Log\LoggerInterface;
 
 /**
  * Queues the signed copy mails once a request is complete. They are sent
@@ -25,6 +26,7 @@ final class SignedCopyMailListener implements IEventListener {
 	public function __construct(
 		private FileMapper $fileMapper,
 		private SignedCopyMailService $signedCopyMailService,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -35,9 +37,11 @@ final class SignedCopyMailListener implements IEventListener {
 		}
 		try {
 			$file = $this->fileMapper->getByUuid($event->getRequestUuid());
+			$this->signedCopyMailService->queue($file);
 		} catch (DoesNotExistException) {
 			return;
+		} catch (\Throwable $e) {
+			$this->logger->error('Failed to queue signed copy mail', ['exception' => $e]);
 		}
-		$this->signedCopyMailService->queue($file);
 	}
 }

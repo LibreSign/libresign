@@ -125,53 +125,69 @@ final class SignerGeolocationPolicyServiceTest extends TestCase {
 		$optionalSigner = new SignRequest();
 		$optionalSigner->setId(11);
 
+		$persisted = [];
 		$this->signRequestMapper
-			->expects($this->exactly(2))
-			->method('update')
-			->with($this->callback(static function (SignRequest $updated): bool {
-				$metadata = $updated->getMetadata() ?? [];
-				$requirement = $metadata[SignerGeolocationPolicyService::METADATA_REQUIREMENT_KEY] ?? null;
-
-				return in_array($requirement, [
-					SignerGeolocationMode::REQUIRED->value,
-					SignerGeolocationMode::DISABLED->value,
-				], true);
-			}));
+			->expects($this->never())
+			->method('update');
+		$this->signRequestMapper
+			->method('mutateMetadata')
+			->willReturnCallback(static function (SignRequest $target, callable $mutator) use (&$persisted): SignRequest {
+				$updated = new SignRequest();
+				$updated->setId($target->getId());
+				$updated->setMetadata($mutator($target->getMetadata() ?? []));
+				$persisted[$target->getId()] = $updated->getMetadata();
+				return $updated;
+			});
 
 		$service->persistEffectiveRequirement($requiredSigner, $file, true);
 		$service->persistEffectiveRequirement($optionalSigner, $file, false);
-		$this->addToAssertionCount(1);
+
+		$this->assertSame(
+			SignerGeolocationMode::REQUIRED->value,
+			$persisted[10][SignerGeolocationPolicyService::METADATA_REQUIREMENT_KEY] ?? null,
+		);
+		$this->assertSame(
+			SignerGeolocationMode::DISABLED->value,
+			$persisted[11][SignerGeolocationPolicyService::METADATA_REQUIREMENT_KEY] ?? null,
+		);
 	}
 
-	public function testPersistEffectiveRequirementPreservesExistingMetadata(): void {
+	public function testPersistEffectiveRequirementPreservesConcurrentDatabaseMetadata(): void {
 		$file = $this->createFileWithSnapshot(['mode' => 'optional']);
 		$signRequest = new SignRequest();
 		$signRequest->setId(42);
-		$signRequest->setMetadata([
-			'notify' => [
-				[
-					'method' => 'mail',
-					'date' => 1_700_000_000,
-				],
-			],
-		]);
+		$signRequest->setMetadata(['stale' => true]);
 
+		$liveDbMetadata = [
+			'notify' => [['method' => 'mail', 'date' => 1_700_000_000]],
+			'signed_copy' => ['secret_hash' => 'concurrent-grant'],
+			'sendSignedCopy' => true,
+		];
+		$captured = null;
 		$this->signRequestMapper
 			->expects($this->never())
 			->method('getById');
-
 		$this->signRequestMapper
-			->expects($this->once())
-			->method('update')
-			->with($this->callback(function (SignRequest $updated): bool {
-				$metadata = $updated->getMetadata() ?? [];
-				$this->assertArrayHasKey('notify', $metadata);
-				$this->assertNotNull($metadata['notify']);
-				$this->assertSame(SignerGeolocationMode::DISABLED->value, $metadata[SignerGeolocationPolicyService::METADATA_REQUIREMENT_KEY]);
-				return true;
-			}));
+			->expects($this->never())
+			->method('update');
+		$this->signRequestMapper
+			->method('mutateMetadata')
+			->willReturnCallback(static function (SignRequest $target, callable $mutator) use ($liveDbMetadata, &$captured): SignRequest {
+				$updated = new SignRequest();
+				$updated->setId($target->getId());
+				$updated->setMetadata($mutator($liveDbMetadata));
+				$captured = $updated->getMetadata();
+				return $updated;
+			});
 
 		$this->getService()->persistEffectiveRequirement($signRequest, $file, false);
+
+		$expected = [
+			...$liveDbMetadata,
+			SignerGeolocationPolicyService::METADATA_REQUIREMENT_KEY => SignerGeolocationMode::DISABLED->value,
+		];
+		$this->assertSame($expected, $captured);
+		$this->assertSame($expected, $signRequest->getMetadata());
 	}
 
 	public function testGetPolicyValueReadsSnapshotFromEnvelopeChild(): void {

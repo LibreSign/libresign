@@ -27,6 +27,7 @@ use OCA\Libresign\Service\Policy\Provider\SignedCopyMail\SignedCopyMailPolicyVal
 use OCP\BackgroundJob\IJobList;
 use OCP\IUser;
 use OCP\IUserManager;
+use Psr\Log\LoggerInterface;
 
 /**
  * Queues the signed copy mails of a completed request in the notification
@@ -56,6 +57,7 @@ class SignedCopyMailService {
 		private NotificationEnvelopeCodec $codec,
 		private MailChannel $mailChannel,
 		private IJobList $jobList,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -90,14 +92,22 @@ class SignedCopyMailService {
 					linkValidityDays: $policy['link_validity_days'],
 				),
 			);
-			$delivery = $this->registrar->register($message, $this->mailChannel, $this->codec->encode($message));
-			if ($delivery->getState() !== NotificationDeliveryState::PENDING->value) {
-				continue;
-			}
-			$argument = ['id' => $delivery->getId()];
-			if (!$this->jobList->has(DeliverNotification::class, $argument)) {
-				$this->jobList->add(DeliverNotification::class, $argument);
-				$queued++;
+			try {
+				$delivery = $this->registrar->register($message, $this->mailChannel, $this->codec->encode($message));
+				if ($delivery->getState() !== NotificationDeliveryState::PENDING->value) {
+					continue;
+				}
+				$argument = ['id' => $delivery->getId()];
+				if (!$this->jobList->has(DeliverNotification::class, $argument)) {
+					$this->jobList->add(DeliverNotification::class, $argument);
+					$queued++;
+				}
+			} catch (\Throwable $e) {
+				$this->logger->error('Failed to register signed copy mail delivery', [
+					'fileId' => $file->getId(),
+					'signRequestId' => $recipient['signRequest']->getId(),
+					'exception' => $e,
+				]);
 			}
 		}
 		return $queued;
@@ -120,22 +130,30 @@ class SignedCopyMailService {
 		$recipients = [];
 		foreach ($documents as $document) {
 			foreach ($this->signRequestMapper->getByFileId($document->getId()) as $signRequest) {
-				if (!$this->wantsSignedCopy($signRequest)) {
-					continue;
+				try {
+					if (!$this->wantsSignedCopy($signRequest)) {
+						continue;
+					}
+					$email = $this->resolveEmail($signRequest);
+					if ($email === null) {
+						continue;
+					}
+					$key = strtolower($email);
+					$recipients[$key] ??= [
+						'email' => $email,
+						'displayName' => $signRequest->getDisplayName(),
+						'signRequest' => $signRequest,
+						'signRequestIds' => [],
+					];
+					// Only this recipient's own sign request of this document.
+					$recipients[$key]['signRequestIds'][] = $signRequest->getId();
+				} catch (\Throwable $e) {
+					$this->logger->error('Failed to resolve signed copy mail recipient', [
+						'fileId' => $document->getId(),
+						'signRequestId' => $signRequest->getId(),
+						'exception' => $e,
+					]);
 				}
-				$email = $this->resolveEmail($signRequest);
-				if ($email === null) {
-					continue;
-				}
-				$key = strtolower($email);
-				$recipients[$key] ??= [
-					'email' => $email,
-					'displayName' => $signRequest->getDisplayName(),
-					'signRequest' => $signRequest,
-					'signRequestIds' => [],
-				];
-				// Only this recipient's own sign request of this document.
-				$recipients[$key]['signRequestIds'][] = $signRequest->getId();
 			}
 		}
 		return $recipients;
@@ -147,26 +165,74 @@ class SignedCopyMailService {
 			&& $signRequest->getSigned() !== null;
 	}
 
-	/** Account holders keep control through their notification settings. */
+	/**
+	 * Only the `email` method and the email address of an `account` can receive
+	 * this mail. Account holders keep opt-out control regardless of identifier
+	 * order or whether they were invited only by email, and external addresses
+	 * respect the administrator's global email setting.
+	 */
 	private function resolveEmail(SignRequest $signRequest): ?string {
-		foreach ($this->identifyMethodMapper->getIdentifyMethodsFromSignRequestId($signRequest->getId()) as $identifyMethod) {
+		$identifyMethods = $this->identifyMethodMapper->getIdentifyMethodsFromSignRequestId($signRequest->getId());
+		$emailCandidates = [];
+		$accountEmail = null;
+
+		foreach ($identifyMethods as $identifyMethod) {
 			if ($identifyMethod->isDeletedAccount()) {
-				continue;
+				return null;
 			}
+			$key = $identifyMethod->getIdentifierKey();
 			$value = $identifyMethod->getIdentifierValue();
-			if ($identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
+			if ($key === IdentifyMethodService::IDENTIFY_ACCOUNT) {
 				$user = $this->userManager->get($value);
 				if (!$user instanceof IUser
 					|| $this->preferences->isEmailNotificationDisabled($user->getUID(), self::ACTIVITY_TYPE, true)
 				) {
 					return null;
 				}
-				$value = (string)$user->getEMailAddress();
+				$candidate = (string)$user->getEMailAddress();
+				if ($accountEmail === null && filter_var($candidate, FILTER_VALIDATE_EMAIL) !== false) {
+					$accountEmail = $candidate;
+				}
+				continue;
 			}
-			if (filter_var($value, FILTER_VALIDATE_EMAIL) !== false) {
-				return $value;
+			if ($key === IdentifyMethodService::IDENTIFY_EMAIL && filter_var($value, FILTER_VALIDATE_EMAIL) !== false) {
+				$emailCandidates[] = $value;
 			}
 		}
-		return null;
+
+		if ($accountEmail !== null) {
+			return $accountEmail;
+		}
+
+		if ($emailCandidates === []) {
+			return null;
+		}
+
+		if ($this->preferences->isEmailNotificationGloballyDisabled(self::ACTIVITY_TYPE, true)) {
+			return null;
+		}
+
+		foreach ($emailCandidates as $email) {
+			if ($this->hasOptedOutUserForEmail($email)) {
+				return null;
+			}
+		}
+
+		return $emailCandidates[0];
+	}
+
+	private function hasOptedOutUserForEmail(string $email): bool {
+		$users = $this->userManager->getByEmail($email);
+		if (!is_iterable($users)) {
+			return false;
+		}
+		foreach ($users as $user) {
+			if ($user instanceof IUser
+				&& $this->preferences->isEmailNotificationDisabled($user->getUID(), self::ACTIVITY_TYPE, true)
+			) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

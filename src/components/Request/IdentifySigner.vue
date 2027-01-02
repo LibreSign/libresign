@@ -65,7 +65,8 @@
 		</div>
 
 		<div v-if="signerSelected && showSignedCopyToggle && !disabled" class="signed-copy-wrapper">
-			<NcCheckboxRadioSwitch v-model="sendSignedCopy"
+			<NcCheckboxRadioSwitch
+				v-model="sendSignedCopy"
 				type="switch">
 				<!-- TRANSLATORS Switch label letting the requester choose that this signer receives a link to the fully signed document by email after the last signature. -->
 				{{ t('libresign', 'Email a link to the signed document to this signer') }}
@@ -241,7 +242,13 @@ const signerGeolocationMode = computed(() => {
 		?? 'disabled'
 })
 const showGeolocationRequirementToggle = computed(() => signerGeolocationMode.value === 'optional')
+function supportsSignedCopyMailMethod(method: string | undefined): boolean {
+	return method === 'email' || method === 'account'
+}
+
+const effectiveMethodForSignedCopy = computed(() => identifyMethod.value ?? (props.method !== 'all' ? props.method : undefined))
 const showSignedCopyToggle = computed(() => !isObserver.value
+	&& (effectiveMethodForSignedCopy.value === undefined || supportsSignedCopyMailMethod(effectiveMethodForSignedCopy.value))
 	&& normalizeSignedCopyMailPolicyConfig(policiesStore.getEffectiveValue(SIGNED_COPY_MAIL_POLICY_KEY)).enabled)
 
 const signerSelected = computed(() => identify.value.length > 0)
@@ -300,6 +307,10 @@ function applySelectedSigner(nextSigner: IdentifyAccountRecord | null) {
 	identifyMethod.value = nextSigner?.method
 	acceptsEmailNotifications.value = nextSigner?.acceptsEmailNotifications
 	resetNameValidation()
+
+	if (!supportsSignedCopyMailMethod(nextSigner?.method)) {
+		sendSignedCopy.value = false
+	}
 
 	if (nextSigner?.method === 'account' && nextSigner?.acceptsEmailNotifications === false) {
 		enableCustomMessage.value = false
@@ -394,7 +405,7 @@ async function saveSigner() {
 		...(deviceGeolocationRequired.value || showGeolocationRequirementToggle.value
 			? { deviceGeolocationRequired: deviceGeolocationRequired.value }
 			: {}),
-		...(sendSignedCopy.value || showSignedCopyToggle.value
+		...(supportsSignedCopyMailMethod(identifyMethod.value) && (sendSignedCopy.value || showSignedCopyToggle.value)
 			? { sendSignedCopy: sendSignedCopy.value && !isObserver.value }
 			: {}),
 		status: SIGN_REQUEST_STATUS.DRAFT,

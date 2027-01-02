@@ -380,23 +380,23 @@ class MailService {
 	}
 
 	/**
-	 * Tells a recipient that every signature is complete and links to the
-	 * signed documents. The mail never carries document content: each link
-	 * is recipient-specific, expires and can be revoked.
+	 * Tells an opted-in signer who signed that the signing workflow is complete
+	 * and links to the signed documents. The mail never carries document
+	 * content: each link is recipient-specific, expires and can be revoked.
 	 *
 	 * @param list<array{name: string, url: string}> $links
 	 */
 	public function notifySignedCopy(File $request, string $email, string $displayName, array $links, int $validityDays): void {
 		$emailTemplate = $this->mailer->createEMailTemplate('settings.TestEmail');
-		// TRANSLATORS Email subject sent after every participant signed. %s is the document or envelope name.
-		$emailTemplate->setSubject($this->l10n->t('LibreSign: "%s" has been signed by everyone', [$request->getName()]));
+		// TRANSLATORS Email subject sent when a signing workflow is complete. %s is the document or envelope name.
+		$emailTemplate->setSubject($this->l10n->t('LibreSign: signing of "%s" is complete', [$request->getName()]));
 		$emailTemplate->addHeader();
-		// TRANSLATORS Email heading shown when every participant signed the document.
+		// TRANSLATORS Email heading shown when the signing workflow for a document is complete.
 		$emailTemplate->addHeading($this->l10n->t('Signed document'), false);
 		$emailTemplate->addBodyText($this->l10n->n(
-			// TRANSLATORS Email body sent when every participant signed. %s is the document or envelope name. The signed document is available through the link below.
-			'All signatures on "%s" are complete. You can open the signed document using the link below.',
-			'All signatures on "%s" are complete. You can open the signed documents using the links below.',
+			// TRANSLATORS Email body sent when a signing workflow is complete. %s is the document or envelope name. The signed document is available through the link below.
+			'The signing workflow for "%s" is complete. You can open the signed document using the link below.',
+			'The signing workflow for "%s" is complete. You can open the signed documents using the links below.',
 			count($links),
 			[$request->getName()],
 		));

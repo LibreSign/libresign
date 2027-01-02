@@ -953,6 +953,45 @@ describe('IdentifySigner rules', () => {
 			expect(signers[0]).not.toHaveProperty('sendSignedCopy')
 		})
 
+		it.each(['xmpp', 'sms', 'whatsapp', 'whatsappbusiness', 'signal', 'telegram'] as const)(
+			'hides the toggle for %s signers because they cannot receive email',
+			async (method) => {
+				mockSignedCopyPolicy(true)
+				wrapper = createWrapper({ method })
+				wrapper.vm.identifyMethod = method
+				wrapper.vm.identify = method === 'xmpp' ? 'ana@xmpp.example.com' : 'ext-channel-handle'
+				wrapper.vm.displayName = 'Ana'
+				await wrapper.vm.$nextTick()
+
+				expect(wrapper.vm.showSignedCopyToggle).toBe(false)
+				expect(wrapper.find('.signed-copy-wrapper').exists()).toBe(false)
+
+				await wrapper.vm.saveSigner()
+				const signers = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0].signers
+				expect(signers[0]).not.toHaveProperty('sendSignedCopy')
+			},
+		)
+
+		it('clears sendSignedCopy if selection switches from email to xmpp', async () => {
+			mockSignedCopyPolicy(true)
+			wrapper = createWrapper()
+			wrapper.vm.applySelectedSigner({
+				displayName: 'Ana',
+				identify: 'ana@example.com',
+				method: 'email',
+			})
+			wrapper.vm.sendSignedCopy = true
+
+			wrapper.vm.applySelectedSigner({
+				displayName: 'Ana XMPP',
+				identify: 'ana@xmpp.example.com',
+				method: 'xmpp',
+			})
+
+			expect(wrapper.vm.sendSignedCopy).toBe(false)
+			expect(wrapper.vm.showSignedCopyToggle).toBe(false)
+		})
+
 		it('restores the stored choice when editing', () => {
 			mockSignedCopyPolicy(true)
 			wrapper = createWrapper({

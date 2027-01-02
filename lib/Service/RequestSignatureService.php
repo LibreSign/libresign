@@ -906,14 +906,15 @@ class RequestSignatureService {
 	}
 
 	private function persistSendSignedCopy(SignRequestEntity $signRequest, bool $sendSignedCopy): void {
-		$metadata = $signRequest->getMetadata() ?? [];
-		if ($sendSignedCopy) {
-			$metadata[SignedCopyMailService::METADATA_KEY] = true;
-		} else {
-			unset($metadata[SignedCopyMailService::METADATA_KEY]);
-		}
-		$signRequest->setMetadata($metadata);
-		$this->signRequestMapper->update($signRequest);
+		$updated = $this->signRequestMapper->mutateMetadata($signRequest, static function (array $metadata) use ($sendSignedCopy): array {
+			if ($sendSignedCopy) {
+				$metadata[SignedCopyMailService::METADATA_KEY] = true;
+			} else {
+				unset($metadata[SignedCopyMailService::METADATA_KEY]);
+			}
+			return $metadata;
+		});
+		$signRequest->setMetadata($updated->getMetadata());
 	}
 
 	/**

@@ -13,6 +13,7 @@ type SignerLike = {
 	signatureMethods?: Record<string, unknown> | null
 	metadata?: Record<string, unknown> | null
 	deviceGeolocationRequired?: boolean
+	sendSignedCopy?: boolean
 }
 
 type DocumentSettingsLike = {
@@ -143,6 +144,9 @@ export function mergeSignDocumentForRoute<T extends DocumentLike>(
 				...(signer.metadata && typeof signer.metadata === 'object' ? signer.metadata : {}),
 			},
 			deviceGeolocationRequired: signer.deviceGeolocationRequired ?? prior.deviceGeolocationRequired,
+			...(typeof (signer.sendSignedCopy ?? prior.sendSignedCopy) === 'boolean'
+				? { sendSignedCopy: signer.sendSignedCopy ?? prior.sendSignedCopy }
+				: {}),
 		}
 	})
 

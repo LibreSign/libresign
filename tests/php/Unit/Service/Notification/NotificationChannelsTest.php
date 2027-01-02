@@ -11,6 +11,10 @@ namespace OCA\Libresign\Tests\Unit\Service\Notification;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\NotificationDeliveryState;
+use OCA\Libresign\Exception\MailTransportException;
+use OCA\Libresign\Exception\NotificationPreparationException;
+use OCA\Libresign\Exception\SignedCopyAccessDeniedException;
 use OCA\Libresign\Service\MailService;
 use OCA\Libresign\Service\Notification\GatewayChannel;
 use OCA\Libresign\Service\Notification\GatewayNotificationComposer;
@@ -19,6 +23,7 @@ use OCA\Libresign\Service\Notification\InAppChannel;
 use OCA\Libresign\Service\Notification\InAppPayload;
 use OCA\Libresign\Service\Notification\MailChannel;
 use OCA\Libresign\Service\Notification\MailPayload;
+use OCA\Libresign\Service\Notification\NotificationFailureClassifier;
 use OCA\Libresign\Service\Notification\NotificationHistoryService;
 use OCA\Libresign\Service\Notification\NotificationMessage;
 use OCA\Libresign\Service\Notification\WhatsAppBusinessTemplateOptions;
@@ -60,7 +65,7 @@ final class NotificationChannelsTest extends TestCase {
 			->with($request, 'synthetic@example.invalid', 'Review document');
 		$mail->expects($this->once())->method('notifySignDataUpdated')
 			->with($request, 'synthetic@example.invalid', 'Review document');
-		$channel = new MailChannel($mail, $this->createMock(SignedCopyLinkService::class));
+		$channel = new MailChannel($mail, $this->createStub(SignedCopyLinkService::class));
 		$channel->deliver(new NotificationMessage(
 			'business-event', 'sign_request', 'mail', $file, $request,
 			'synthetic@example.invalid', new MailPayload(firstNotification: true),
@@ -79,7 +84,7 @@ final class NotificationChannelsTest extends TestCase {
 			->method('notifySignedUser')
 			->with($request, 'owner@example.invalid', $file, 'Document owner');
 
-		$channel = new MailChannel($mail, $this->createMock(SignedCopyLinkService::class));
+		$channel = new MailChannel($mail, $this->createStub(SignedCopyLinkService::class));
 		$channel->deliver(new NotificationMessage(
 			'signed-event', 'file_signed', 'mail', $file, $request,
 			'owner@example.invalid', new MailPayload('Document owner'),
@@ -94,7 +99,7 @@ final class NotificationChannelsTest extends TestCase {
 			->method('notifyCanceledRequest')
 			->with($request, 'signer@example.invalid', $file);
 
-		$channel = new MailChannel($mail, $this->createMock(SignedCopyLinkService::class));
+		$channel = new MailChannel($mail, $this->createStub(SignedCopyLinkService::class));
 		$channel->deliver(new NotificationMessage(
 			'canceled-event', 'sign_request_canceled', 'mail', $file, $request,
 			'signer@example.invalid', new MailPayload(),
@@ -119,6 +124,67 @@ final class NotificationChannelsTest extends TestCase {
 		$channel->deliver(new NotificationMessage(
 			'signed_copy:synthetic-file', 'signed_copy', 'mail', $file, $request,
 			'signer@example.invalid', new MailPayload(signRequestIds: [2, 3], linkValidityDays: 14),
+		));
+	}
+
+	public function testMailChannelWrapsTransientLinkBuildFailureInNotificationPreparationException(): void {
+		$request = new SignRequest();
+		$file = $this->file();
+		$dbFailure = new \RuntimeException('temporary database failure');
+		$linkService = $this->createMock(SignedCopyLinkService::class);
+		$linkService->expects($this->once())
+			->method('build')
+			->willThrowException($dbFailure);
+		$mail = $this->createMock(MailService::class);
+		$mail->expects($this->never())->method('notifySignedCopy');
+
+		$channel = new MailChannel($mail, $linkService);
+		try {
+			$channel->deliver(new NotificationMessage(
+				'signed_copy:synthetic-file', 'signed_copy', 'mail', $file, $request,
+				'signer@example.invalid', new MailPayload(signRequestIds: [2], linkValidityDays: 14),
+			));
+			$this->fail('Expected NotificationPreparationException');
+		} catch (NotificationPreparationException $e) {
+			$this->assertSame($dbFailure, $e->getPrevious());
+			[$state, ] = (new NotificationFailureClassifier())->classify($e);
+			$this->assertSame(NotificationDeliveryState::TEMPORARY_FAILURE, $state);
+		}
+	}
+
+	public function testMailChannelDoesNotWrapSignedCopyAccessDeniedException(): void {
+		$request = new SignRequest();
+		$file = $this->file();
+		$linkService = $this->createMock(SignedCopyLinkService::class);
+		$linkService->expects($this->once())
+			->method('build')
+			->willThrowException(new SignedCopyAccessDeniedException('revoked'));
+		$mail = $this->createMock(MailService::class);
+		$mail->expects($this->never())->method('notifySignedCopy');
+
+		$channel = new MailChannel($mail, $linkService);
+		$this->expectException(SignedCopyAccessDeniedException::class);
+		$channel->deliver(new NotificationMessage(
+			'signed_copy:synthetic-file', 'signed_copy', 'mail', $file, $request,
+			'signer@example.invalid', new MailPayload(signRequestIds: [2], linkValidityDays: 14),
+		));
+	}
+
+	public function testMailChannelDoesNotWrapSmtpFailureFromNotifySignedCopy(): void {
+		$request = new SignRequest();
+		$file = $this->file();
+		$linkService = $this->createStub(SignedCopyLinkService::class);
+		$linkService->method('build')->willReturn([['name' => 'first.pdf', 'url' => 'https://cloud.example.com/p/signed-copy/token']]);
+		$mail = $this->createMock(MailService::class);
+		$mail->expects($this->once())
+			->method('notifySignedCopy')
+			->willThrowException(new MailTransportException('SMTP dropped', NotificationDeliveryState::UNKNOWN, 'smtp_outcome_unknown'));
+
+		$channel = new MailChannel($mail, $linkService);
+		$this->expectException(MailTransportException::class);
+		$channel->deliver(new NotificationMessage(
+			'signed_copy:synthetic-file', 'signed_copy', 'mail', $file, $request,
+			'signer@example.invalid', new MailPayload(signRequestIds: [2], linkValidityDays: 14),
 		));
 	}
 

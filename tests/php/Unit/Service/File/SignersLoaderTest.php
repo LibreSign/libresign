@@ -28,6 +28,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicyConfig;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
+use OCA\Libresign\Service\SignedCopyMailService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\Accounts\IAccountManager;
@@ -131,6 +132,79 @@ final class SignersLoaderTest extends TestCase {
 		$this->assertObjectNotHasProperty('sign_uuid', $fileData->signers[0]);
 		$this->assertTrue($fileData->settings['canSign']);
 		$this->assertArrayNotHasKey('signerFileUuid', $fileData->settings);
+	}
+
+	public function testLoadLibreSignSignersExposesSendSignedCopyOnlyToRequester(): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setUserId('requester-uid');
+
+		$enabledSigner = new SignRequest();
+		$enabledSigner->setId(52);
+		$enabledSigner->setFileId(10);
+		$enabledSigner->setUuid('sr-enabled');
+		$enabledSigner->setDisplayName('Enabled Signer');
+		$enabledSigner->setCreatedAt(new DateTime('2026-01-01T00:00:00Z'));
+		$enabledSigner->setStatus(1);
+		$enabledSigner->setMetadata([SignedCopyMailService::METADATA_KEY => true]);
+
+		$disabledSigner = new SignRequest();
+		$disabledSigner->setId(53);
+		$disabledSigner->setFileId(10);
+		$disabledSigner->setUuid('sr-disabled');
+		$disabledSigner->setDisplayName('Disabled Signer');
+		$disabledSigner->setCreatedAt(new DateTime('2026-01-01T00:00:00Z'));
+		$disabledSigner->setStatus(1);
+		$disabledSigner->setMetadata([]);
+
+		$entityA = new IdentifyMethod();
+		$entityA->setIdentifierKey(IdentifyMethodService::IDENTIFY_EMAIL);
+		$entityA->setIdentifierValue('enabled@example.com');
+		$entityA->setMandatory(1);
+		$methodA = $this->createStub(IIdentifyMethod::class);
+		$methodA->method('getEntity')->willReturn($entityA);
+
+		$entityB = new IdentifyMethod();
+		$entityB->setIdentifierKey(IdentifyMethodService::IDENTIFY_EMAIL);
+		$entityB->setIdentifierValue('disabled@example.com');
+		$entityB->setMandatory(1);
+		$methodB = $this->createStub(IIdentifyMethod::class);
+		$methodB->method('getEntity')->willReturn($entityB);
+
+		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn([$enabledSigner, $disabledSigner]);
+		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
+		$this->identifyMethodService->method('setIsRequest')->willReturnSelf();
+		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
+			52 => [IdentifyMethodService::IDENTIFY_EMAIL => [$methodA]],
+			53 => [IdentifyMethodService::IDENTIFY_EMAIL => [$methodB]],
+		]);
+
+		// Required so SignersLoaderTest::setUp's IUserManager mock receives an expectation or stub call cleanly
+		$this->userManager->expects($this->never())->method('get');
+
+		$requester = $this->createStub(IUser::class);
+		$requester->method('getUID')->willReturn('requester-uid');
+		$requesterOptions = new FileResponseOptions();
+		$requesterOptions->setMe($requester);
+		$requesterData = new \stdClass();
+
+		$this->getService()->loadLibreSignSigners($file, $requesterData, $requesterOptions);
+
+		$this->assertCount(2, $requesterData->signers);
+		$this->assertTrue($requesterData->signers[0]->sendSignedCopy ?? false);
+		$this->assertObjectNotHasProperty('sendSignedCopy', $requesterData->signers[1]);
+
+		$otherUser = $this->createStub(IUser::class);
+		$otherUser->method('getUID')->willReturn('someone-else');
+		$otherOptions = new FileResponseOptions();
+		$otherOptions->setMe($otherUser);
+		$otherData = new \stdClass();
+
+		$this->getService()->loadLibreSignSigners($file, $otherData, $otherOptions);
+
+		$this->assertCount(2, $otherData->signers);
+		$this->assertObjectNotHasProperty('sendSignedCopy', $otherData->signers[0]);
+		$this->assertObjectNotHasProperty('sendSignedCopy', $otherData->signers[1]);
 	}
 
 	public function testLoadLibreSignSignersKeepsSignRequestUuidScopedToCurrentRouteSigner(): void {
