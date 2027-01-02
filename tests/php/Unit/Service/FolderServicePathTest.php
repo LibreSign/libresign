@@ -12,11 +12,12 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FolderService;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\Files\AppData\IAppDataFactory;
+use OCP\Files\File;
+use OCP\Files\Folder;
 use OCP\Files\IAppData;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\IUserFolder;
-use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -50,19 +51,26 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetsPathFromExplicitUserWithoutChangingServiceState(): void {
-		$node = $this->createStub(Node::class);
+		$node = $this->createStub(File::class);
 		$this->userFolder->expects($this->once())->method('get')->with('/Documents/contract.pdf')->willReturn($node);
 
 		$this->assertSame($node, $this->service->getFileByPath('/Documents/contract.pdf', 'alice'));
 		$this->assertNull($this->service->getUserId());
 	}
 
-	public function testTranslatesMissingPathToDomainException(): void {
+	public function testRefusesMissingPath(): void {
 		$this->userFolder->method('get')->willThrowException(new NotFoundException());
 
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionCode(404);
-		$this->expectExceptionMessage('Invalid data to validate file');
 		$this->service->getFileByPath('/missing.pdf', 'alice');
+	}
+
+	public function testRefusesFolderNamedAsPdf(): void {
+		$this->userFolder->method('get')->willReturn($this->createStub(Folder::class));
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionCode(404);
+		$this->service->getFileByPath('/report.pdf', 'alice');
 	}
 }

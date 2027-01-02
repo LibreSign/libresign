@@ -293,10 +293,14 @@ class FolderService {
 		return implode($data['settings']['separator'] ?? '_', $folderName);
 	}
 
-	public function getFileByPath(string $path, ?string $userId = null): Node {
+	public function getFileByPath(string $path, ?string $userId = null): File {
 		$userFolder = $userId !== null ? $this->getUserFolder($userId) : $this->getUserRootFolder();
 		try {
-			return $userFolder->get($path);
+			$node = $userFolder->get($path);
+			if (!$node instanceof File) {
+				throw new NotFoundException('The path is not a file');
+			}
+			return $node;
 		} catch (NotFoundException $e) {
 			// TRANSLATORS Error shown when LibreSign cannot validate the uploaded or referenced document for signing.
 			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404, $e);
