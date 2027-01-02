@@ -1431,6 +1431,7 @@ status: 1,
 						notify: 0,
 						status: 1,
 						deviceGeolocationRequired: true,
+						sendSignedCopy: true,
 						localKey: 'draft-signer:1',
 						statusText: 'Draft',
 						me: true,
@@ -1452,6 +1453,7 @@ status: 1,
 					notify: 0,
 					status: 1,
 					deviceGeolocationRequired: true,
+					sendSignedCopy: true,
 				}])
 			})
 
