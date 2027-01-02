@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { signedCopyMailRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signed-copy-mail/realDefinition'
+import { signedCopyMailRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signed-copy-mail/realDefinition.ts'
 
 describe('signedCopyMailRealDefinition', () => {
 	it('is disabled by default', () => {

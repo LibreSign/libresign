@@ -10,7 +10,7 @@ import {
 	normalizeLinkValidityDays,
 	normalizeSignedCopyMailPolicyConfig,
 	serializeSignedCopyMailPolicyConfig,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signed-copy-mail/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signed-copy-mail/model.ts'
 
 describe('signed copy mail policy model', () => {
 	it('treats missing and invalid values as disabled', () => {
