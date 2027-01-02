@@ -16,6 +16,8 @@ use function sprintf;
 final class PolicySpec implements IPolicyDefinition {
 	public const string RESOLUTION_MODE_RESOLVED = 'resolved';
 	public const string RESOLUTION_MODE_VALUE_CHOICE = 'value_choice';
+	/** For boolean permissions: among the groups of a user, a denial wins whatever their order */
+	public const string RESOLUTION_MODE_DENY_WINS = 'deny_wins';
 	public const string SCOPE_SYSTEM = 'system';
 	public const string SCOPE_GROUP = 'group';
 	public const string SCOPE_USER = 'user';

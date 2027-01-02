@@ -17,6 +17,7 @@ use OCA\Libresign\Service\Policy\Provider\ApprovalGroups\ApprovalGroupsPolicy;
 use OCA\Libresign\Service\Policy\Provider\Confetti\ConfettiPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\DrawInkColor\DrawInkColorPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
@@ -35,6 +36,7 @@ use OCA\Libresign\Service\Policy\Runtime\PolicyRegistry;
 use OCA\Libresign\Service\Policy\Runtime\PolicySource;
 use OCP\Group\ISubAdmin;
 use OCP\IDBConnection;
+use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IUser;
@@ -138,6 +140,7 @@ final class PolicyServiceTest extends TestCase {
 				SignatureTextPolicy::class => new SignatureTextPolicy($this->l10n),
 				DocMdpPolicy::class => new DocMdpPolicy(),
 				DrawInkColorPolicy::class => new DrawInkColorPolicy(),
+				ExternalSignerIntegrationPolicy::class => new ExternalSignerIntegrationPolicy(),
 				SigningModePolicy::class => new SigningModePolicy(),
 				SignatureRejectionPolicy::class => new SignatureRejectionPolicy(new SignatureRejectionPolicyValidator()),
 				WorkerConfigPolicy::class => new WorkerConfigPolicy(),
@@ -154,6 +157,7 @@ final class PolicyServiceTest extends TestCase {
 			SignatureTextPolicy::class,
 			DocMdpPolicy::class,
 			DrawInkColorPolicy::class,
+			ExternalSignerIntegrationPolicy::class,
 			SigningModePolicy::class,
 			SignatureRejectionPolicy::class,
 			WorkerConfigPolicy::class,
@@ -2656,5 +2660,200 @@ final class PolicyServiceTest extends TestCase {
 		$this->source->method('loadUserPolicy')->willReturn(null);
 		$this->source->method('loadUserPreference')->willReturn(null);
 		$this->source->method('loadRequestOverride')->willReturn(null);
+	}
+
+	public function testSaveGroupPolicyAllowsSubAdminWithAdministeredGroupSeedWithoutMembership(): void {
+		$subadmin = $this->createMock(IUser::class);
+		$subadmin->method('getUID')->willReturn('subadmin');
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+
+		$this->userSession->method('getUser')->willReturn($subadmin);
+		$this->groupManager->method('isAdmin')->with('subadmin')->willReturn(false);
+		$this->groupManager->method('getUserGroupIds')->with($subadmin)->willReturn(['group-b']);
+		$this->subAdmin->method('isSubAdmin')->with($subadmin)->willReturn(true);
+		$this->subAdmin->method('getSubAdminsGroups')->with($subadmin)->willReturn([$groupA]);
+
+		$seedLayer = (new PolicyLayer())
+			->setScope('group')
+			->setValue(false)
+			->setAllowChildOverride(true)
+			->setVisibleToChild(true)
+			->setCreatedBySystemAdmin(true);
+		$savedLayer = (new PolicyLayer())
+			->setScope('group')
+			->setValue(true)
+			->setAllowChildOverride(false)
+			->setVisibleToChild(true)
+			->setCreatedBySystemAdmin(true)
+			->setDelegatedFromSystemCreatedSeed(true);
+
+		$this->source->method('loadSystemPolicy')->with(ExternalSignerIntegrationPolicy::KEY)->willReturn(null);
+		$this->source->method('loadGroupPolicies')->with(ExternalSignerIntegrationPolicy::KEY, $this->anything())->willReturn([]);
+		$this->source->method('loadGroupPolicyConfig')
+			->with(ExternalSignerIntegrationPolicy::KEY, 'group-a')
+			->willReturnOnConsecutiveCalls($seedLayer, $seedLayer, $savedLayer);
+		$this->source->expects($this->once())
+			->method('saveGroupPolicy')
+			->with(
+				ExternalSignerIntegrationPolicy::KEY,
+				'group-a',
+				true,
+				false,
+				false,
+				$this->anything(),
+			);
+
+		$service = new PolicyService(
+			$this->contextFactory,
+			$this->source,
+			$this->registry,
+			$this->l10n,
+			$this->db,
+		);
+
+		$result = $service->saveGroupPolicy(ExternalSignerIntegrationPolicy::KEY, 'group-a', true, false);
+		$this->assertTrue($result->getValue());
+	}
+
+	public function testSaveGroupPolicyDeniesSubAdminWhenOnlyMemberGroupHasDelegatedRule(): void {
+		$boss = $this->createMock(IUser::class);
+		$boss->method('getUID')->willReturn('boss');
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+
+		$this->userSession->method('getUser')->willReturn($boss);
+		$this->groupManager->method('isAdmin')->with('boss')->willReturn(false);
+		$this->groupManager->method('getUserGroupIds')->with($boss)->willReturn(['group-b']);
+		$this->subAdmin->method('isSubAdmin')->with($boss)->willReturn(true);
+		$this->subAdmin->method('getSubAdminsGroups')->with($boss)->willReturn([$groupA]);
+
+		$delegatedGroupB = (new PolicyLayer())
+			->setScope('group')
+			->setValue(false)
+			->setAllowChildOverride(true)
+			->setVisibleToChild(true)
+			->setCreatedBySystemAdmin(true);
+
+		$this->source->method('loadSystemPolicy')->with(ExternalSignerIntegrationPolicy::KEY)->willReturn(null);
+		$this->source->method('loadGroupPolicies')->with(ExternalSignerIntegrationPolicy::KEY, $this->anything())->willReturn([$delegatedGroupB]);
+		$this->source->method('loadGroupPolicyConfig')->with(ExternalSignerIntegrationPolicy::KEY, 'group-a')->willReturn(null);
+		$this->source->expects($this->never())->method('saveGroupPolicy');
+
+		$service = new PolicyService(
+			$this->contextFactory,
+			$this->source,
+			$this->registry,
+			$this->l10n,
+			$this->db,
+		);
+
+		$this->expectException(\DomainException::class);
+		$service->saveGroupPolicy(ExternalSignerIntegrationPolicy::KEY, 'group-a', true, false);
+	}
+
+	public function testSaveGroupPolicyAllowsSubAdminWithZeroMembershipsAndGlobalDelegation(): void {
+		$subadmin = $this->createMock(IUser::class);
+		$subadmin->method('getUID')->willReturn('subadmin');
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+
+		$this->userSession->method('getUser')->willReturn($subadmin);
+		$this->groupManager->method('isAdmin')->with('subadmin')->willReturn(false);
+		$this->groupManager->method('getUserGroupIds')->with($subadmin)->willReturn([]);
+		$this->subAdmin->method('isSubAdmin')->with($subadmin)->willReturn(true);
+		$this->subAdmin->method('getSubAdminsGroups')->with($subadmin)->willReturn([$groupA]);
+
+		$globalDelegation = (new PolicyLayer())
+			->setScope('global')
+			->setValue(false)
+			->setAllowChildOverride(true)
+			->setVisibleToChild(true);
+		$savedLayer = (new PolicyLayer())
+			->setScope('group')
+			->setValue(true)
+			->setAllowChildOverride(false)
+			->setVisibleToChild(true);
+
+		$this->source->method('loadSystemPolicy')->with(ExternalSignerIntegrationPolicy::KEY)->willReturn($globalDelegation);
+		$this->source->method('loadGroupPolicyConfig')
+			->with(ExternalSignerIntegrationPolicy::KEY, 'group-a')
+			->willReturnOnConsecutiveCalls(null, null, $savedLayer);
+		$this->source->expects($this->once())->method('saveGroupPolicy');
+
+		$service = new PolicyService(
+			$this->contextFactory,
+			$this->source,
+			$this->registry,
+			$this->l10n,
+			$this->db,
+		);
+
+		$result = $service->saveGroupPolicy(ExternalSignerIntegrationPolicy::KEY, 'group-a', true, false);
+		$this->assertTrue($result->getValue());
+	}
+
+	public function testSaveGroupPolicyDeniesUserWithNoAdministeredGroupsAndNoMemberships(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('nobody');
+
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->groupManager->method('isAdmin')->with('nobody')->willReturn(false);
+		$this->groupManager->method('getUserGroupIds')->with($user)->willReturn([]);
+		$this->subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->subAdmin->method('getSubAdminsGroups')->with($user)->willReturn([]);
+
+		$globalDelegation = (new PolicyLayer())
+			->setScope('global')
+			->setValue(false)
+			->setAllowChildOverride(true)
+			->setVisibleToChild(true);
+
+		$this->source->method('loadSystemPolicy')->with(ExternalSignerIntegrationPolicy::KEY)->willReturn($globalDelegation);
+		$this->source->expects($this->never())->method('saveGroupPolicy');
+
+		$service = new PolicyService(
+			$this->contextFactory,
+			$this->source,
+			$this->registry,
+			$this->l10n,
+			$this->db,
+		);
+
+		$this->expectException(\DomainException::class);
+		$service->saveGroupPolicy(ExternalSignerIntegrationPolicy::KEY, 'group-a', true, false);
+	}
+
+	public function testCanManageUserPolicyForUserIdScopesExternalSignerDelegationToProvidedGroups(): void {
+		$boss = $this->createMock(IUser::class);
+		$boss->method('getUID')->willReturn('boss');
+
+		$this->userSession->method('getUser')->willReturn($boss);
+		$this->groupManager->method('isAdmin')->with('boss')->willReturn(false);
+
+		$delegatedGroupB = (new PolicyLayer())
+			->setScope('group')
+			->setValue(false)
+			->setAllowChildOverride(true)
+			->setVisibleToChild(true)
+			->setCreatedBySystemAdmin(true);
+
+		$this->source->method('loadSystemPolicy')->with(ExternalSignerIntegrationPolicy::KEY)->willReturn(null);
+		$this->source->method('loadGroupPolicyConfig')
+			->willReturnCallback(static fn (string $key, string $groupId): ?PolicyLayer => $groupId === 'group-b' ? $delegatedGroupB : null);
+
+		$service = new PolicyService(
+			$this->contextFactory,
+			$this->source,
+			$this->registry,
+			$this->l10n,
+			$this->db,
+		);
+
+		$this->assertFalse($service->canManageUserPolicyForUserId(ExternalSignerIntegrationPolicy::KEY, 'alice', ['group-a']));
+		$this->assertTrue($service->canManageUserPolicyForUserId(ExternalSignerIntegrationPolicy::KEY, 'alice', ['group-b']));
 	}
 }

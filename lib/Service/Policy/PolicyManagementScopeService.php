@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Policy;
 
+use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
 use OCA\Libresign\Service\Policy\Provider\RequestSignGroups\RequestSignGroupsPolicy;
 use OCP\Group\ISubAdmin;
+use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -43,9 +45,29 @@ final class PolicyManagementScopeService {
 
 	public function canCurrentActorManageScopedUserPolicy(string $userId, string $policyKey): bool {
 		$user = $this->userSession->getUser();
+		if (!$this->canManageUserPolicy($user, $userId)) {
+			return false;
+		}
 
-		return $this->canManageUserPolicy($user, $userId)
-			&& $this->policyService->canManageUserPolicyForUserId($policyKey, $userId);
+		if (
+			$policyKey === ExternalSignerIntegrationPolicy::KEY
+			&& $user instanceof IUser
+			&& !$this->groupManager->isAdmin($user->getUID())
+		) {
+			$targetUser = $this->userManager->get($userId);
+			if (!$targetUser instanceof IUser) {
+				return false;
+			}
+
+			$sharedManagedGroupIds = array_values(array_intersect(
+				$this->resolveSubAdminAdministeredGroupIds($user),
+				$this->groupManager->getUserGroupIds($targetUser),
+			));
+
+			return $this->policyService->canManageUserPolicyForUserId($policyKey, $userId, $sharedManagedGroupIds);
+		}
+
+		return $this->policyService->canManageUserPolicyForUserId($policyKey, $userId);
 	}
 
 	/**
@@ -128,11 +150,22 @@ final class PolicyManagementScopeService {
 
 		if ($this->subAdmin->isSubAdmin($user)) {
 			$groupIds = $this->resolveSubAdminManagedGroupIds($user);
-			return $this->filterVisibleRuleCountsForManagedGroups(
+			$ruleCounts = $this->filterVisibleRuleCountsForManagedGroups(
 				$this->policyService->getRuleCounts($groupIds, []),
 				$user,
 				$groupIds,
 			);
+
+			// The counts above cover the groups the actor belongs to, but this
+			// policy is managed only in the groups the actor administers.
+			if (isset($ruleCounts[ExternalSignerIntegrationPolicy::KEY])) {
+				$ruleCounts[ExternalSignerIntegrationPolicy::KEY]['groupCount'] = $this->policyService->countVisibleGroupPoliciesForTargets(
+					ExternalSignerIntegrationPolicy::KEY,
+					$this->resolveSubAdminAdministeredGroupIds($user),
+				);
+			}
+
+			return $ruleCounts;
 		}
 
 		return [];
@@ -199,9 +232,21 @@ final class PolicyManagementScopeService {
 	}
 
 	/** @return list<string> */
+	private function resolveSubAdminAdministeredGroupIds(IUser $user): array {
+		return array_values(array_unique(array_filter(array_map(
+			static fn (IGroup $group): string => $group->getGID(),
+			$this->subAdmin->getSubAdminsGroups($user),
+		), static fn (string $groupId): bool => trim($groupId) !== '')));
+	}
+
+	/** @return list<string> */
 	private function resolveManageableGroupIdsForPolicy(IUser $user, string $policyKey): array {
 		if ($policyKey === RequestSignGroupsPolicy::KEY) {
 			return $this->policyAuthorizationService->getManageablePolicyGroupIds($user);
+		}
+
+		if ($policyKey === ExternalSignerIntegrationPolicy::KEY) {
+			return $this->resolveSubAdminAdministeredGroupIds($user);
 		}
 
 		return $this->resolveSubAdminManagedGroupIds($user);
