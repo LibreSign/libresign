@@ -21,6 +21,7 @@ use OCA\Libresign\Service\Notification\InAppPayload;
 use OCA\Libresign\Service\Notification\MailChannel;
 use OCA\Libresign\Service\Notification\NotificationMessage;
 use OCA\Libresign\Service\NotificationDeliveryService;
+use OCA\Libresign\Service\SignedCopy\SignedCopyLinkService;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Notification\IManager;
@@ -78,7 +79,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		});
 		$notifier = new IdDocRejectionNotifier(
 			$resolver, $requests, $clock, $delivery,
-			new MailChannel($this->createStub(MailService::class)),
+			new MailChannel($this->createStub(MailService::class), $this->createStub(SignedCopyLinkService::class)),
 			new InAppChannel($manager), $manager,
 		);
 		$doc = new IdDocs();
@@ -182,7 +183,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		$manager = $this->createStub(IManager::class);
 		$notifier = new IdDocRejectionNotifier(
 			$resolver, $requests, $this->createStub(ITimeFactory::class), $delivery,
-			new MailChannel($this->createStub(MailService::class)),
+			new MailChannel($this->createStub(MailService::class), $this->createStub(SignedCopyLinkService::class)),
 			new InAppChannel($manager), $manager,
 		);
 		$doc = new IdDocs();
@@ -198,7 +199,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 			$this->createStub(IdDocRejectionRecipientResolver::class),
 			$this->createStub(SignRequestMapper::class),
 			$this->createStub(ITimeFactory::class), $delivery,
-			new MailChannel($this->createStub(MailService::class)), new InAppChannel($manager), $manager,
+			new MailChannel($this->createStub(MailService::class), $this->createStub(SignedCopyLinkService::class)), new InAppChannel($manager), $manager,
 		);
 		$notifier->flushCommitted();
 	}

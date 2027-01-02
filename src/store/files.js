@@ -62,6 +62,7 @@ import { useSidebarStore } from './sidebar.js'
  * 	signed?: string | null | boolean | unknown[]
  * 	sign_request_uuid?: string | null
  * 	deviceGeolocationRequired?: boolean
+ * 	sendSignedCopy?: boolean
  * 	metadata?: {
  * 		deviceGeolocationRequirement?: string
  * 		geolocation?: Record<string, unknown>
@@ -596,9 +597,9 @@ const _filesStore = defineStore('files', () => {
 			return null
 		}
 
-		// Forced detail loads are authoritative for signing. Drop a stale
-		// request draft so files.value mirrors apiFiles (with frozen metadata).
-		if (force && fileData.id) {
+		// Forced detail loads, or initial detail loads replacing an undetailed
+		// list-summary draft snapshot, are authoritative.
+		if ((force || requestDrafts.value[fileData.id]?.detailsLoaded === false) && fileData.id) {
 			clearRequestDraft(fileData.id)
 		}
 
@@ -1010,6 +1011,7 @@ const _filesStore = defineStore('files', () => {
 					...(typeof deviceGeolocationRequired === 'boolean'
 						? { deviceGeolocationRequired }
 						: {}),
+					...(typeof signer.sendSignedCopy === 'boolean' ? { sendSignedCopy: signer.sendSignedCopy } : {}),
 				}
 			})
 			.filter((signer) => signer && signer.identifyMethods?.length)

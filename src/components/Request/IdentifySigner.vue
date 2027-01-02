@@ -64,6 +64,15 @@
 			</NcCheckboxRadioSwitch>
 		</div>
 
+		<div v-if="signerSelected && showSignedCopyToggle && !disabled" class="signed-copy-wrapper">
+			<NcCheckboxRadioSwitch
+				v-model="sendSignedCopy"
+				type="switch">
+				<!-- TRANSLATORS Switch label letting the requester choose that this signer receives a link to the fully signed document by email after the last signature. -->
+				{{ t('libresign', 'Email a link to the signed document to this signer') }}
+			</NcCheckboxRadioSwitch>
+		</div>
+
 		<div v-if="!disabled" class="identifySigner__footer">
 			<div class="button-group">
 				<NcButton @click="filesStore.disableIdentifySigner()">
@@ -107,6 +116,7 @@ import { useFilesStore } from '../../store/files.js'
 import { usePoliciesStore } from '../../store/policies.ts'
 import { getSignRequestStatusText } from '../../utils/getSignRequestStatusText.ts'
 import { isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
+import { normalizeSignedCopyMailPolicyConfig, SIGNED_COPY_MAIL_POLICY_KEY } from '../../views/Settings/PolicyWorkbench/settings/signed-copy-mail/model.ts'
 import { resolveSignerGeolocationMode } from '../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model.ts'
 
 defineOptions({
@@ -173,6 +183,7 @@ type SignerToEdit = {
 	participantRole?: ParticipantRole
 	identifyMethods?: SignerMethodValue[]
 	deviceGeolocationRequired?: boolean
+	sendSignedCopy?: boolean
 	metadata?: {
 		deviceGeolocationRequirement?: string
 	}
@@ -211,6 +222,7 @@ const displayName = ref('')
 const description = ref('')
 const enableCustomMessage = ref(false)
 const deviceGeolocationRequired = ref(false)
+const sendSignedCopy = ref(false)
 const identify = ref('')
 const identifyMethod = ref<IdentifyAccountRecord['method'] | undefined>()
 const acceptsEmailNotifications = ref<boolean | undefined>()
@@ -230,6 +242,14 @@ const signerGeolocationMode = computed(() => {
 		?? 'disabled'
 })
 const showGeolocationRequirementToggle = computed(() => signerGeolocationMode.value === 'optional')
+function supportsSignedCopyMailMethod(method: string | undefined): boolean {
+	return method === 'email' || method === 'account'
+}
+
+const effectiveMethodForSignedCopy = computed(() => identifyMethod.value ?? (props.method !== 'all' ? props.method : undefined))
+const showSignedCopyToggle = computed(() => !isObserver.value
+	&& (effectiveMethodForSignedCopy.value === undefined || supportsSignedCopyMailMethod(effectiveMethodForSignedCopy.value))
+	&& normalizeSignedCopyMailPolicyConfig(policiesStore.getEffectiveValue(SIGNED_COPY_MAIL_POLICY_KEY)).enabled)
 
 const signerSelected = computed(() => identify.value.length > 0)
 const saveButtonText = computed(() => isNewSigner.value ? saveSignerButtonLabel : updateSignerButtonLabel)
@@ -260,6 +280,7 @@ function resetSelectedSignerState() {
 	description.value = ''
 	enableCustomMessage.value = false
 	deviceGeolocationRequired.value = false
+	sendSignedCopy.value = false
 	identify.value = ''
 	identifyMethod.value = undefined
 	acceptsEmailNotifications.value = undefined
@@ -286,6 +307,10 @@ function applySelectedSigner(nextSigner: IdentifyAccountRecord | null) {
 	identifyMethod.value = nextSigner?.method
 	acceptsEmailNotifications.value = nextSigner?.acceptsEmailNotifications
 	resetNameValidation()
+
+	if (!supportsSignedCopyMailMethod(nextSigner?.method)) {
+		sendSignedCopy.value = false
+	}
 
 	if (nextSigner?.method === 'account' && nextSigner?.acceptsEmailNotifications === false) {
 		enableCustomMessage.value = false
@@ -380,6 +405,9 @@ async function saveSigner() {
 		...(deviceGeolocationRequired.value || showGeolocationRequirementToggle.value
 			? { deviceGeolocationRequired: deviceGeolocationRequired.value }
 			: {}),
+		...(supportsSignedCopyMailMethod(identifyMethod.value) && (sendSignedCopy.value || showSignedCopyToggle.value)
+			? { sendSignedCopy: sendSignedCopy.value && !isObserver.value }
+			: {}),
 		status: SIGN_REQUEST_STATUS.DRAFT,
 		statusText: getSignRequestStatusText(SIGN_REQUEST_STATUS.DRAFT),
 		identifyMethods: [
@@ -451,6 +479,7 @@ onBeforeMount(() => {
 	enableCustomMessage.value = !!props.signerToEdit.description
 	deviceGeolocationRequired.value = props.signerToEdit.deviceGeolocationRequired === true
 		|| props.signerToEdit.metadata?.deviceGeolocationRequirement === 'required'
+	sendSignedCopy.value = props.signerToEdit.sendSignedCopy === true
 	identify.value = getSignerToEditIdentify(props.signerToEdit)
 	if (Object.keys(props.signerToEdit).length > 0 && props.signerToEdit.identifyMethods?.length) {
 		const method = props.signerToEdit.identifyMethods[0]
@@ -469,6 +498,8 @@ defineExpose({
 	enableCustomMessage,
 	deviceGeolocationRequired,
 	showGeolocationRequirementToggle,
+	sendSignedCopy,
+	showSignedCopyToggle,
 	identify,
 	identifyMethod,
 	acceptsEmailNotifications,
@@ -515,7 +546,8 @@ defineExpose({
 		}
 	}
 	.description-wrapper,
-	.geolocation-wrapper {
+	.geolocation-wrapper,
+	.signed-copy-wrapper {
 		width: 100%;
 		margin-block-end: 16px;
 

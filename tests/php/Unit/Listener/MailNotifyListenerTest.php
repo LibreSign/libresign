@@ -24,6 +24,7 @@ use OCA\Libresign\Service\Notification\NotificationHistoryService;
 use OCA\Libresign\Service\Notification\NotificationMessage;
 use OCA\Libresign\Service\NotificationDeliveryService;
 use OCA\Libresign\Service\NotificationPreferenceResolver;
+use OCA\Libresign\Service\SignedCopy\SignedCopyLinkService;
 use OCP\EventDispatcher\Event;
 use OCP\Files\File;
 use OCP\IUser;
@@ -58,7 +59,7 @@ final class MailNotifyListenerTest extends TestCase {
 
 		$this->listener = new MailNotifyListener(
 			$this->userManager,
-			new MailChannel($this->createStub(MailService::class)),
+			new MailChannel($this->createStub(MailService::class), $this->createStub(SignedCopyLinkService::class)),
 			$this->createStub(LoggerInterface::class),
 			$this->preferences,
 			$delivery,

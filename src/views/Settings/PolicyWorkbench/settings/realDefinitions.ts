@@ -31,6 +31,7 @@ import { signatureFooterRealDefinition } from './signature-footer/realDefinition
 import { signatureHashAlgorithmRealDefinition } from './signature-hash-algorithm/realDefinition.ts'
 import { signatureRejectionRealDefinition } from './signature-rejection/realDefinition.ts'
 import { signatureTextRealDefinition } from './signature-text/realDefinition.ts'
+import { signedCopyMailRealDefinition } from './signed-copy-mail/realDefinition.ts'
 import { signerGeolocationRealDefinition } from './signer-geolocation/realDefinition.ts'
 import { signerIpGeolocationRealDefinition } from './signer-ip-geolocation/realDefinition.ts'
 import {
@@ -80,6 +81,7 @@ export const realDefinitions = {
 	make_validation_url_private: { ...validationAccessRealDefinition, category: 'system-behavior' },
 	signing_mode: { ...signingModeRealDefinition, category: 'system-behavior' },
 	mail_sender_strategy: { ...mailSenderStrategyRealDefinition, category: 'system-behavior' },
+	signed_copy_mail: { ...signedCopyMailRealDefinition, category: 'system-behavior' },
 	notification_delivery_mode: { ...notificationDeliveryRealDefinition, category: 'system-behavior' },
 	search_provider_enabled: { ...searchProviderRealDefinition, category: 'system-behavior' },
 } satisfies Record<string, RealPolicySettingDefinition>

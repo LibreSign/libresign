@@ -17,6 +17,7 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
+use OCA\Libresign\Service\SignedCopyMailService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\Accounts\IAccountManager;
 use OCP\IUser;
@@ -177,6 +178,9 @@ class SignersLoader {
 				$options->isAuthenticatedAsSigner($identifyMethods),
 				$isRequester,
 			);
+			if ($isRequester && (($signer->getMetadata()[SignedCopyMailService::METADATA_KEY] ?? false) === true)) {
+				$fileData->signers[$index]->sendSignedCopy = true;
+			}
 
 			if ($fileData->signers[$index]->me) {
 				$fileData->signers[$index]->sign_request_uuid = $signer->getUuid();

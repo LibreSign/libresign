@@ -1440,6 +1440,112 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertCount(1, $actual);
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider('providerAssociateToSignersStoresSendSignedCopy')]
+	public function testAssociateToSignersStoresSendSignedCopy(
+		array $signerFields,
+		array $staleLoadedMetadata,
+		array $liveDatabaseMetadata,
+		array $expectedPersistedMetadata,
+		bool $expectsMutation,
+	): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(77);
+
+		$data = [
+			'status' => 9,
+			'signers' => [[
+				'displayName' => 'John Doe',
+				'identifyMethods' => [
+					['method' => 'email', 'value' => 'john@example.com'],
+				],
+				...$signerFields,
+			]],
+		];
+
+		$this->signerValidator
+			->method('normalizeRequestSigners')
+			->willReturnCallback(static fn (array $signers): array => $signers);
+		$this->signRequestMapper
+			->method('getByFileId')
+			->willReturn([]);
+		$this->sequentialSigningService
+			->method('determineSigningOrder')
+			->willReturn(1);
+
+		$signRequest = new SignRequest();
+		$signRequest->setId(701);
+		$signRequest->setMetadata($staleLoadedMetadata);
+		$this->signRequestService
+			->method('createOrUpdateSignRequest')
+			->willReturnCallback(function (
+				array $identifyMethods,
+				string $displayName,
+				?string $description,
+				bool $notify,
+				int $fileId,
+				int $signingOrder = 0,
+				?int $fileStatus = null,
+				?int $signerStatus = null,
+				ParticipantRole $participantRole = ParticipantRole::SIGNER,
+				?callable $afterPersist = null,
+			) use ($signRequest): SignRequest {
+				if ($afterPersist !== null) {
+					$afterPersist($signRequest);
+				}
+				return $signRequest;
+			});
+
+		$persistedSnapshot = null;
+		$this->signRequestMapper
+			->expects($this->never())
+			->method('update');
+		$this->signRequestMapper
+			->method('mutateMetadata')
+			->willReturnCallback(static function (SignRequest $target, callable $mutator) use ($liveDatabaseMetadata, &$persistedSnapshot): SignRequest {
+				$fromDb = new SignRequest();
+				$fromDb->setId($target->getId());
+				$fromDb->setMetadata($mutator($liveDatabaseMetadata));
+				$persistedSnapshot = $fromDb->getMetadata();
+				return $fromDb;
+			});
+
+		self::invokePrivate($this->getService(), 'associateToSigners', [$data, $file]);
+
+		if ($expectsMutation) {
+			$this->assertSame($expectedPersistedMetadata, $persistedSnapshot);
+			$this->assertSame($expectedPersistedMetadata, $signRequest->getMetadata());
+		} else {
+			$this->assertNull($persistedSnapshot);
+			$this->assertSame($expectedPersistedMetadata, $signRequest->getMetadata());
+		}
+	}
+
+	public static function providerAssociateToSignersStoresSendSignedCopy(): array {
+		return [
+			'enabled flag mutates live DB metadata and preserves concurrent grant' => [
+				['sendSignedCopy' => true],
+				['notify' => []],
+				['notify' => [['method' => 'mail']], 'signed_copy' => ['secret_hash' => 'live-grant']],
+				['notify' => [['method' => 'mail']], 'signed_copy' => ['secret_hash' => 'live-grant'], 'sendSignedCopy' => true],
+				true,
+			],
+			'disabled flag removes stored choice while preserving concurrent grant' => [
+				['sendSignedCopy' => false],
+				['sendSignedCopy' => true],
+				['sendSignedCopy' => true, 'notify' => [], 'signed_copy' => ['secret_hash' => 'live-grant']],
+				['notify' => [], 'signed_copy' => ['secret_hash' => 'live-grant']],
+				true,
+			],
+			'omitted flag leaves stored metadata untouched without mutating' => [
+				[],
+				['sendSignedCopy' => true],
+				['sendSignedCopy' => true],
+				['sendSignedCopy' => true],
+				false,
+			],
+		];
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider('providerAssociateToSignersForwardsSignerDescription')]
 	public function testAssociateToSignersForwardsSignerDescription(array $signer, ?string $expectedDescription): void {
 		$file = new \OCA\Libresign\Db\File();

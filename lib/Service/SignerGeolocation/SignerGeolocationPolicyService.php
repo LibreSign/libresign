@@ -117,10 +117,11 @@ class SignerGeolocationPolicyService {
 			throw new \InvalidArgumentException('Sign request must be persisted before storing geolocation requirement');
 		}
 
-		$metadata = $signRequest->getMetadata() ?? [];
-		$metadata[self::METADATA_REQUIREMENT_KEY] = $effective->value;
-		$signRequest->setMetadata($metadata);
-		$this->signRequestMapper->update($signRequest);
+		$updated = $this->signRequestMapper->mutateMetadata($signRequest, static function (array $metadata) use ($effective): array {
+			$metadata[self::METADATA_REQUIREMENT_KEY] = $effective->value;
+			return $metadata;
+		});
+		$signRequest->setMetadata($updated->getMetadata());
 	}
 
 	public function getFileFromSignRequest(SignRequest $signRequest): ?FileEntity {

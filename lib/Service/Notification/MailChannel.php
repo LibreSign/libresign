@@ -8,11 +8,16 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Notification;
 
+use OCA\Libresign\Exception\NotificationPreparationException;
+use OCA\Libresign\Exception\SignedCopyAccessDeniedException;
 use OCA\Libresign\Service\MailService;
+use OCA\Libresign\Service\SignedCopy\SignedCopyLinkService;
+use OCA\Libresign\Service\SignedCopyMailService;
 
 final class MailChannel implements NotificationChannel {
 	public function __construct(
 		private MailService $mail,
+		private SignedCopyLinkService $signedCopyLinks,
 	) {
 	}
 
@@ -52,6 +57,26 @@ final class MailChannel implements NotificationChannel {
 				break;
 			case 'sign_request_canceled':
 				$this->mail->notifyCanceledRequest($signRequest, $email, $message->file);
+				break;
+			case SignedCopyMailService::EVENT_TYPE:
+				try {
+					$links = $this->signedCopyLinks->build(
+						$message->file,
+						$message->payload->signRequestIds,
+						$message->payload->linkValidityDays,
+					);
+				} catch (SignedCopyAccessDeniedException $e) {
+					throw $e;
+				} catch (\Throwable $e) {
+					throw new NotificationPreparationException('signed_copy_link_preparation_failed', $e);
+				}
+				$this->mail->notifySignedCopy(
+					$message->file,
+					$email,
+					$message->payload->displayName ?? '',
+					$links,
+					$message->payload->linkValidityDays,
+				);
 				break;
 			default:
 				throw new \InvalidArgumentException('Unsupported mail notification event');

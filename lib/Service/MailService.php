@@ -379,6 +379,50 @@ class MailService {
 		$this->sendAndCheck($message);
 	}
 
+	/**
+	 * Tells an opted-in signer who signed that the signing workflow is complete
+	 * and links to the signed documents. The mail never carries document
+	 * content: each link is recipient-specific, expires and can be revoked.
+	 *
+	 * @param list<array{name: string, url: string}> $links
+	 */
+	public function notifySignedCopy(File $request, string $email, string $displayName, array $links, int $validityDays): void {
+		$emailTemplate = $this->mailer->createEMailTemplate('settings.TestEmail');
+		// TRANSLATORS Email subject sent when a signing workflow is complete. %s is the document or envelope name.
+		$emailTemplate->setSubject($this->l10n->t('LibreSign: signing of "%s" is complete', [$request->getName()]));
+		$emailTemplate->addHeader();
+		// TRANSLATORS Email heading shown when the signing workflow for a document is complete.
+		$emailTemplate->addHeading($this->l10n->t('Signed document'), false);
+		$emailTemplate->addBodyText($this->l10n->n(
+			// TRANSLATORS Email body sent when a signing workflow is complete. %s is the document or envelope name. The signed document is available through the link below.
+			'The signing workflow for "%s" is complete. You can open the signed document using the link below.',
+			'The signing workflow for "%s" is complete. You can open the signed documents using the links below.',
+			count($links),
+			[$request->getName()],
+		));
+		foreach ($links as $link) {
+			$emailTemplate->addBodyButton(
+				// TRANSLATORS Email button label that opens a signed document. %s is the document filename.
+				$this->l10n->t('Open "%s"', [$link['name']]),
+				$link['url'],
+			);
+		}
+		$emailTemplate->addBodyText($this->l10n->n(
+			// TRANSLATORS Email note below the links. %n is the number of days the link stays valid.
+			'The link is personal and stays valid for %n day.',
+			'The link is personal and stays valid for %n days.',
+			$validityDays,
+		));
+		$message = $this->mailer->createMessage();
+		$message->setTo($displayName !== '' ? [$email => $displayName] : [$email]);
+		$replyTo = $this->replyToAddress($this->userManager->get($request->getUserId()));
+		if ($replyTo !== null) {
+			$message->setReplyTo($replyTo);
+		}
+		$message->useTemplate($emailTemplate);
+		$this->sendAndCheck($message);
+	}
+
 	public function notifyCanceledRequest(SignRequest $signRequest, string $email, File $libreSignFile): void {
 		$emailTemplate = $this->mailer->createEMailTemplate('settings.TestEmail');
 		// TRANSLATORS Email subject shown when the requester cancels a pending signature request.
