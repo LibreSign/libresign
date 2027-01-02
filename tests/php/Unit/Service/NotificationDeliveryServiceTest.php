@@ -18,6 +18,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Exception\MailTransportException;
 use OCA\Libresign\Exception\NotificationPreparationException;
+use OCA\Libresign\Service\Notification\IdDocStaleNoticeGuard;
 use OCA\Libresign\Service\Notification\MailPayload;
 use OCA\Libresign\Service\Notification\NotificationChannel;
 use OCA\Libresign\Service\Notification\NotificationDeliveryKeyFactory;
@@ -45,6 +46,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 	private IDBConnection&MockObject $db;
 	private IJobList&MockObject $jobs;
 	private WorkerActivationService&MockObject $activation;
+	private IdDocStaleNoticeGuard&MockObject $staleNotices;
 	private NotificationDeliveryService $service;
 	private bool $insideTransaction = false;
 	private bool $asyncMode = false;
@@ -62,6 +64,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$mode->method('isAsync')->willReturnCallback(fn (): bool => $this->asyncMode);
 		$this->jobs = $this->createMock(IJobList::class);
 		$this->activation = $this->createMock(WorkerActivationService::class);
+		$this->staleNotices = $this->createMock(IdDocStaleNoticeGuard::class);
 		$crypto = $this->createMock(ICrypto::class);
 		$crypto->method('encrypt')->with('signer@example.invalid')->willReturn('encrypted-mail');
 		$config = $this->createMock(IConfig::class);
@@ -86,6 +89,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 			$this->db,
 			$this->deliveries,
 			$this->activation,
+			$this->staleNotices,
 		);
 		$this->file = new File();
 		$this->file->setId(12);
@@ -152,6 +156,26 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->service->flushCommitted();
 		$this->insideTransaction = false;
 		$this->service->flushCommitted();
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([true, 0])]
+	#[\PHPUnit\Framework\Attributes\TestWith([false, 1])]
+	public function testSynchronousFlushDeliversOnlyLiveNotices(bool $stale, int $expected): void {
+		$this->insideTransaction = true;
+		$this->expectFreshDelivery();
+		$this->staleNotices->method('cancelIfStale')->willReturn($stale);
+		$delivered = 0;
+		$this->send('transactional', 'id_doc_submitted', $this->file, $this->request,
+			'signer@example.invalid', static function () use (&$delivered): void {
+				$delivered++;
+			},
+		);
+		$this->assertSame(0, $delivered, 'Nothing is delivered before commit');
+
+		$this->insideTransaction = false;
+		$this->service->flushCommitted();
+
+		$this->assertSame($expected, $delivered);
 	}
 
 	public function testRolledBackAsyncDeliveryDoesNotStartWorker(): void {

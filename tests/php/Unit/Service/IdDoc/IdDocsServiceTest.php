@@ -21,6 +21,7 @@ use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\IdDocsUploadValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdDoc\IdDocsService;
+use OCA\Libresign\Service\IdDoc\IdDocSubmissionNotifier;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\Validation\FileInputValidator;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
@@ -49,6 +50,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private TimeFactory&Stub $timeFactory;
 	private IAppConfig&Stub $appConfig;
 	private IUserManager&MockObject $userManager;
+	private IdDocSubmissionNotifier&MockObject $submissionNotifier;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -67,6 +69,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->timeFactory = $this->createStub(TimeFactory::class);
 		$this->appConfig = $this->createStub(IAppConfig::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->submissionNotifier = $this->createMock(IdDocSubmissionNotifier::class);
 	}
 
 	private function getIdDocsService(bool $mockStorage = true): IdDocsService {
@@ -88,7 +91,84 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->userManager,
 			$this->createStub(IDBConnection::class),
 			$this->createStub(\Psr\Log\LoggerInterface::class),
+			$this->submissionNotifier,
 		);
+	}
+
+	#[DataProvider('batchSigners')]
+	public function testQueuesOneNoticePerDocumentAndFlushesAfterwards(bool $authenticated): void {
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => [], 'ADDRESS' => []]);
+		$nextFileId = 31;
+		$this->requestSignatureService->method('saveFile')->willReturnCallback(
+			static function () use (&$nextFileId): \OCA\Libresign\Db\File {
+				$saved = new \OCA\Libresign\Db\File();
+				$saved->setId($nextFileId++);
+				return $saved;
+			},
+		);
+		$nextRequestId = 90;
+		$this->signRequestMapper->method('insert')->willReturnCallback(static function (SignRequest $request) use (&$nextRequestId): SignRequest {
+			$request->setId($nextRequestId++);
+			return $request;
+		});
+		$this->idDocsMapper->method('save')->willReturnCallback(
+			static function (int $fileId, int $signRequestId, ?string $uid, string $type): IdDocs {
+				$document = new IdDocs();
+				$document->setFileId($fileId);
+				$document->setSignRequestId($signRequestId);
+				$document->setFileType($type);
+				return $document;
+			},
+		);
+		$calls = [];
+		$this->submissionNotifier->method('queue')->willReturnCallback(
+			function (IdDocs $document, $file, SignRequest $request, ?string $uploader) use (&$calls): void {
+				$calls[] = sprintf(
+					'queue:%s:%s:file%d:doc%d:request%d:doc%d',
+					$uploader ?? 'guest', $document->getFileType(), $file->getId(), $document->getFileId(),
+					$request->getId(), $document->getSignRequestId(),
+				);
+			},
+		);
+		$this->submissionNotifier->method('flushCommitted')->willReturnCallback(function () use (&$calls): void {
+			$calls[] = 'flush';
+		});
+
+		$this->upload($authenticated, [['type' => 'IDENTIFICATION'], ['type' => 'ADDRESS']]);
+
+		// Account uploads get one new sign request per file; a guest upload
+		// reuses the sign request it was given.
+		[$first, $second] = $authenticated ? [90, 91] : [55, 55];
+		$uploader = $authenticated ? 'maria' : 'guest';
+		$this->assertSame([
+			"queue:$uploader:IDENTIFICATION:file31:doc31:request$first:doc$first",
+			"queue:$uploader:ADDRESS:file32:doc32:request$second:doc$second",
+			'flush',
+		], $calls);
+	}
+
+	#[DataProvider('batchSigners')]
+	public function testFailedUploadDoesNotNotify(bool $authenticated): void {
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
+		$this->requestSignatureService->method('saveFile')->willThrowException(new \RuntimeException('Synthetic failure'));
+		$this->submissionNotifier->expects($this->never())->method('queue');
+		$this->submissionNotifier->expects($this->never())->method('flushCommitted');
+
+		$this->expectException(\RuntimeException::class);
+		$this->upload($authenticated, [['type' => 'IDENTIFICATION']]);
+	}
+
+	private function upload(bool $authenticated, array $files): void {
+		if ($authenticated) {
+			$user = $this->createMock(IUser::class);
+			$user->method('getUID')->willReturn('maria');
+			$user->method('getDisplayName')->willReturn('Maria');
+			$this->getIdDocsService()->addIdDocs($files, $user);
+			return;
+		}
+		$request = new SignRequest();
+		$request->setId(55);
+		$this->getIdDocsService()->addFilesToDocumentFolder($files, $request);
 	}
 
 	public function testValidateIdDocsUsesFocusedValidators(): void {
